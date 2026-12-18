@@ -1,0 +1,195 @@
+#include "game.h"
+#include "baboon.h"
+#include "follow_camera.h"
+#include "level.h"
+
+#include <godot_cpp/classes/canvas_layer.hpp>
+#include <godot_cpp/classes/color_rect.hpp>
+#include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/input.hpp>
+#include <godot_cpp/classes/input_event_joypad_button.hpp>
+#include <godot_cpp/classes/input_event_joypad_motion.hpp>
+#include <godot_cpp/classes/input_event_key.hpp>
+#include <godot_cpp/classes/input_map.hpp>
+#include <godot_cpp/classes/label.hpp>
+#include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/shader.hpp>
+#include <godot_cpp/core/math.hpp>
+
+using namespace godot;
+
+namespace {
+const char *SKY_SHADER = R"(
+shader_type canvas_item;
+uniform float forest = 0.0;
+void fragment() {
+	float y = UV.y;
+	vec3 sav = mix(vec3(0.38, 0.60, 0.86), vec3(1.00, 0.87, 0.62), smoothstep(0.05, 0.78, y));
+	sav = mix(sav, vec3(1.0, 0.78, 0.52), smoothstep(0.6, 0.85, y) * 0.5);
+	vec3 fo = mix(vec3(0.22, 0.40, 0.36), vec3(0.62, 0.74, 0.50), smoothstep(0.0, 0.9, y));
+	COLOR = vec4(mix(sav, fo, forest), 1.0);
+}
+)";
+
+void add_key(const char *action, Key k) {
+	Ref<InputEventKey> e;
+	e.instantiate();
+	e->set_physical_keycode(k);
+	InputMap::get_singleton()->action_add_event(action, e);
+}
+void add_pad_button(const char *action, JoyButton b) {
+	Ref<InputEventJoypadButton> e;
+	e.instantiate();
+	e->set_button_index(b);
+	InputMap::get_singleton()->action_add_event(action, e);
+}
+void add_pad_axis(const char *action, JoyAxis a, float v) {
+	Ref<InputEventJoypadMotion> e;
+	e.instantiate();
+	e->set_axis(a);
+	e->set_axis_value(v);
+	InputMap::get_singleton()->action_add_event(action, e);
+}
+} // namespace
+
+void Game::setup_input() {
+	InputMap *im = InputMap::get_singleton();
+	const char *actions[] = { "move_left", "move_right", "jump", "respawn" };
+	for (const char *a : actions) {
+		if (!im->has_action(a)) {
+			im->add_action(a, 0.25f);
+		}
+	}
+	add_key("move_left", KEY_LEFT);
+	add_key("move_left", KEY_A);
+	add_key("move_right", KEY_RIGHT);
+	add_key("move_right", KEY_D);
+	add_key("jump", KEY_SPACE);
+	add_key("jump", KEY_UP);
+	add_key("jump", KEY_W);
+	add_key("respawn", KEY_R);
+	add_pad_axis("move_left", JOY_AXIS_LEFT_X, -1.0f);
+	add_pad_axis("move_right", JOY_AXIS_LEFT_X, 1.0f);
+	add_pad_button("move_left", JOY_BUTTON_DPAD_LEFT);
+	add_pad_button("move_right", JOY_BUTTON_DPAD_RIGHT);
+	add_pad_button("jump", JOY_BUTTON_A);
+	add_pad_button("respawn", JOY_BUTTON_BACK);
+}
+
+void Game::setup_sky() {
+	CanvasLayer *cl = memnew(CanvasLayer);
+	cl->set_layer(-100);
+	add_child(cl);
+	ColorRect *r = memnew(ColorRect);
+	r->set_anchors_preset(Control::PRESET_FULL_RECT);
+	Ref<Shader> sh;
+	sh.instantiate();
+	sh->set_code(SKY_SHADER);
+	sky_mat.instantiate();
+	sky_mat->set_shader(sh);
+	r->set_material(sky_mat);
+	cl->add_child(r);
+}
+
+void Game::setup_hud() {
+	CanvasLayer *cl = memnew(CanvasLayer);
+	cl->set_layer(10);
+	add_child(cl);
+	Label *l = memnew(Label);
+	l->set_text(U"←/→ or A/D: trot    double-tap & hold: gallop    Space/W/↑: jump (hold for higher)    R: respawn");
+	l->set_position(Vector2(24, 18));
+	l->add_theme_color_override("font_color", Color(1, 1, 1, 0.85f));
+	l->add_theme_color_override("font_outline_color", Color(0.1f, 0.07f, 0.03f, 0.8f));
+	l->add_theme_constant_override("outline_size", 6);
+	l->add_theme_font_size_override("font_size", 22);
+	cl->add_child(l);
+}
+
+void Game::_ready() {
+	if (Engine::get_singleton()->is_editor_hint()) {
+		return;
+	}
+	setup_input();
+	setup_sky();
+
+	level = memnew(Level);
+	level->set_name("Level");
+	add_child(level);
+	level->load("res://levels/level1.txt");
+
+	Vector2 spawn = level->get_spawn();
+	PackedStringArray args = OS::get_singleton()->get_cmdline_user_args();
+	for (int i = 0; i < args.size(); i++) {
+		String a = args[i];
+		if (a == "--demo") {
+			demo = true;
+		} else if (a == "--closeup") {
+			closeup = true;
+		} else if (a.begins_with("--start=")) {
+			spawn.x = (a.substr(8).to_int() + 0.5f) * Level::TILE;
+			spawn.y = 200.0f;
+		}
+	}
+
+	player = memnew(Baboon);
+	player->set_name("Baboon");
+	player->set_position(spawn);
+	player->set_z_index(2);
+	add_child(player);
+
+	camera = memnew(FollowCamera);
+	camera->set_limit(SIDE_LEFT, 0);
+	camera->set_limit(SIDE_TOP, 0);
+	camera->set_limit(SIDE_RIGHT, level->get_width_px());
+	camera->set_limit(SIDE_BOTTOM, level->get_height_px());
+	add_child(camera);
+	camera->make_current();
+	camera->set_target(player);
+	if (closeup) {
+		camera->closeup = true;
+		camera->set_zoom(Vector2(3.0f, 3.0f));
+		camera->set_limit(SIDE_LEFT, -100000);
+		camera->set_limit(SIDE_RIGHT, 100000);
+		camera->set_limit(SIDE_TOP, -100000);
+		camera->set_limit(SIDE_BOTTOM, 100000);
+	}
+
+	setup_hud();
+
+	if (demo) {
+		// idle (sits), trot, trot jump, double-tap gallop, gallop jump, skid-turn, gallop again
+		demo_steps = {
+			{ 4.0f, "move_right", true },
+			{ 6.0f, "jump", true }, { 6.4f, "jump", false },
+			{ 7.5f, "move_right", false }, { 7.6f, "move_right", true }, // double-tap: gallop
+			{ 9.6f, "jump", true }, { 9.9f, "jump", false },
+			{ 11.5f, "move_right", false }, { 11.5f, "move_left", true },
+			{ 12.8f, "move_left", false }, { 12.8f, "move_right", true },
+			{ 14.0f, "move_right", false }, { 14.1f, "move_right", true },
+			{ 15.0f, "jump", true }, { 15.5f, "jump", false },
+			{ 17.0f, "move_right", false },
+		};
+	}
+}
+
+void Game::_process(double p_delta) {
+	if (Engine::get_singleton()->is_editor_hint() || !player) {
+		return;
+	}
+	if (demo) {
+		demo_t += (float)p_delta;
+		while (demo_i < demo_steps.size() && demo_steps[demo_i].t <= demo_t) {
+			const DemoStep &s = demo_steps[demo_i++];
+			if (s.press) {
+				Input::get_singleton()->action_press(s.action);
+			} else {
+				Input::get_singleton()->action_release(s.action);
+			}
+		}
+	}
+	if (Input::get_singleton()->is_action_just_pressed("respawn") || player->get_position().y > level->get_height_px() + 300) {
+		player->respawn();
+		camera->snap();
+	}
+	sky_mat->set_shader_parameter("forest", level->forest_weight(camera->get_global_position().x));
+}

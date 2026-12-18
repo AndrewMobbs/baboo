@@ -1,0 +1,14 @@
+.ccache/
+.sconsign.dblite
+*.o
+*.os
+*.obj
+game/bin/*.so
+game/bin/*.dll
+game/bin/*.lib
+game/bin/*.exp
+game/.godot/
+compile_commands.json
+/build/
+/capture/
+/tmp/

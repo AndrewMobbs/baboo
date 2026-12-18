@@ -1,0 +1,48 @@
+#pragma once
+
+#include <godot_cpp/classes/node2d.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
+
+#include <vector>
+
+namespace godot {
+
+class Baboon;
+class FollowCamera;
+class Level;
+
+// Root node: sets up input, builds the level, spawns the player and camera.
+// Command-line (after `--`): --demo  runs a scripted input sequence (for capture)
+//                            --start=<tile column>  spawn somewhere else
+class Game : public Node2D {
+	GDCLASS(Game, Node2D)
+
+public:
+	void _ready() override;
+	void _process(double p_delta) override;
+
+protected:
+	static void _bind_methods() {}
+
+private:
+	struct DemoStep {
+		float t;
+		const char *action;
+		bool press;
+	};
+	Level *level = nullptr;
+	Baboon *player = nullptr;
+	FollowCamera *camera = nullptr;
+	Ref<ShaderMaterial> sky_mat;
+	bool demo = false;
+	bool closeup = false;
+	float demo_t = 0.0f;
+	size_t demo_i = 0;
+	std::vector<DemoStep> demo_steps;
+
+	void setup_input();
+	void setup_sky();
+	void setup_hud();
+};
+
+} // namespace godot

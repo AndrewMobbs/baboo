@@ -1,0 +1,49 @@
+#include <gdextension_interface.h>
+#include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/core/defs.hpp>
+#include <godot_cpp/godot.hpp>
+
+#include <godot_cpp/classes/compressed_texture2d.hpp>
+#include <godot_cpp/classes/tile_data.hpp>
+
+#include "baboon.h"
+#include "baboon_rig.h"
+#include "follow_camera.h"
+#include "game.h"
+#include "level.h"
+
+using namespace godot;
+
+static void initialize_baboo(ModuleInitializationLevel p_level) {
+	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
+		return;
+	}
+	// godot-cpp registers engine-class bindings through inline static helpers that
+	// the compiler only emits when a class is used directly. Export templates do not
+	// resolve an unregistered class to its registered parent, so register the engine
+	// classes Godot hands us that our code never names.
+	internal::register_engine_class(CompressedTexture2D::get_class_static(), &CompressedTexture2D::_gde_binding_callbacks);
+	internal::register_engine_class(TileData::get_class_static(), &TileData::_gde_binding_callbacks);
+
+	GDREGISTER_CLASS(DustFx);
+	GDREGISTER_CLASS(BaboonRig);
+	GDREGISTER_CLASS(Baboon);
+	GDREGISTER_CLASS(FollowCamera);
+	GDREGISTER_CLASS(Level);
+	GDREGISTER_CLASS(Game);
+}
+
+static void uninitialize_baboo(ModuleInitializationLevel p_level) {
+	(void)p_level;
+}
+
+extern "C" {
+GDExtensionBool GDE_EXPORT baboo_library_init(GDExtensionInterfaceGetProcAddress p_get_proc_address,
+		GDExtensionClassLibraryPtr p_library, GDExtensionInitialization *r_initialization) {
+	GDExtensionBinding::InitObject init_obj(p_get_proc_address, p_library, r_initialization);
+	init_obj.register_initializer(initialize_baboo);
+	init_obj.register_terminator(uninitialize_baboo);
+	init_obj.set_minimum_library_initialization_level(MODULE_INITIALIZATION_LEVEL_SCENE);
+	return init_obj.init();
+}
+}
