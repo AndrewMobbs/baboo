@@ -6,6 +6,8 @@
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/core/math.hpp>
 
+#include "fruit_tree.h"
+
 #include <string>
 #include <vector>
 
@@ -40,6 +42,18 @@ public:
 	bool is_climbable_face(int x, int y, int side, int min_run = 4) const;
 	static int cell_of(float px) { return (int)Math::floor(px / TILE); }
 
+	// --- trees (world coordinates) ---
+	// Is x on a tree bough / fork whose top is at feet_y (within tol)?
+	bool tree_platform_at(float x, float feet_y, float tol = 3.0f) const;
+	// Highest-y (nearest to the feet) one-way platform top over x within [y_min, y_max]:
+	// map platforms and tree boughs alike.
+	bool find_platform_top(float x, float y_min, float y_max, float &r_top) const;
+	// A trunk overlapping [x0, x1] horizontally at height y, or nullptr.
+	const TreeTrunk *find_trunk(float x0, float x1, float y) const;
+	// A bough attached to `side` of the trunk with its top near feet_y, or nullptr.
+	const TreePlatform *bough_beside(const TreeTrunk &t, int side, float feet_y, float tol) const;
+	const std::vector<FruitSpot> &get_fruit_spots() const { return fruit_spots; }
+
 protected:
 	static void _bind_methods() {}
 
@@ -59,6 +73,11 @@ private:
 	void build_collision();
 	void build_props();
 	void build_background();
+	void build_trees();
+
+	std::vector<TreePlatform> tree_platforms;
+	std::vector<TreeTrunk> trunks;
+	std::vector<FruitSpot> fruit_spots;
 
 	Ref<Texture2D> tex(const String &p_name);
 	Ref<ShaderMaterial> haze(const Color &p_color, float p_amount);

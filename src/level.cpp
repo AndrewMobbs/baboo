@@ -24,7 +24,6 @@ using namespace godot;
 namespace {
 constexpr int CELL = 96;          // atlas cell size (tile + overhang for grass, edges)
 constexpr float SCREEN_W = 1920.0f;
-constexpr float CAM_TOP_REF = 72.0f; // typical camera top when standing on the main ground line
 
 float smooth01(float x) {
 	x = Math::clamp(x, 0.0f, 1.0f);
@@ -134,6 +133,7 @@ bool Level::load(const String &p_path) {
 
 	build_background();
 	build_props();
+	build_trees();
 	build_tiles();
 	build_collision();
 	return true;
@@ -358,6 +358,113 @@ void Level::build_props() {
 	}
 }
 
+// ------------------------------------------------------------------ trees
+
+// Fruit trees from the map: Y sycamore fig, J jackalberry, S Ficus sur (Cape fig),
+// A tamarind. The letter sits on the ground cell's row above, at the trunk.
+void Level::build_trees() {
+	Node2D *holder = memnew(Node2D);
+	holder->set_name("Trees");
+	holder->set_z_index(-1); // behind the terrain edge (roots tuck under), in front of scenery
+	add_child(holder);
+	StaticBody2D *boughs = memnew(StaticBody2D);
+	boughs->set_name("TreeBoughs");
+	boughs->set_collision_layer(2); // own layer: trunk climbing passes through boughs
+	boughs->set_collision_mask(0);
+	add_child(boughs);
+
+	for (int y = 0; y < height; y++) {
+		for (int x = 0; x < width; x++) {
+			int sp = -1;
+			switch (at(x, y)) {
+				case 'Y': sp = TREE_SYCAMORE_FIG; break;
+				case 'J': sp = TREE_JACKALBERRY; break;
+				case 'S': sp = TREE_CAPE_FIG; break;
+				case 'A': sp = TREE_TAMARIND; break;
+				default: break;
+			}
+			if (sp < 0) {
+				continue;
+			}
+			FruitTree *t = memnew(FruitTree);
+			t->set_name(vformat("Tree%d_%d", x, y));
+			t->set_position(Vector2((x + 0.5f) * TILE, (y + 1) * TILE));
+			holder->add_child(t);
+			const int index = (int)trunks.size();
+			t->generate(sp, (int64_t)x * 7919 + y * 104729 + sp * 31, index);
+			trunks.push_back(t->trunk);
+			for (const TreePlatform &p : t->platforms) {
+				tree_platforms.push_back(p);
+				CollisionShape2D *cs = memnew(CollisionShape2D);
+				Ref<RectangleShape2D> r;
+				r.instantiate();
+				r->set_size(Vector2(p.x1 - p.x0, 20.0f));
+				cs->set_shape(r);
+				cs->set_one_way_collision(true);
+				cs->set_one_way_collision_margin(8.0f);
+				cs->set_position(Vector2((p.x0 + p.x1) * 0.5f, p.y + 10.0f));
+				boughs->add_child(cs);
+			}
+			for (const FruitSpot &f : t->fruit) {
+				fruit_spots.push_back(f);
+			}
+		}
+	}
+}
+
+bool Level::tree_platform_at(float x, float feet_y, float tol) const {
+	for (const TreePlatform &p : tree_platforms) {
+		if (x >= p.x0 && x <= p.x1 && std::abs(p.y - feet_y) <= tol) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool Level::find_platform_top(float x, float y_min, float y_max, float &r_top) const {
+	bool found = false;
+	float best = -1e9f;
+	const int col = cell_of(x);
+	for (int r = cell_of(y_min); r <= cell_of(y_max); r++) {
+		float top = r * (float)TILE;
+		if (top >= y_min && top <= y_max && is_platform_cell(col, r) && top > best) {
+			best = top;
+			found = true;
+		}
+	}
+	for (const TreePlatform &p : tree_platforms) {
+		if (x >= p.x0 && x <= p.x1 && p.y >= y_min && p.y <= y_max && p.y > best) {
+			best = p.y;
+			found = true;
+		}
+	}
+	if (found) {
+		r_top = best;
+	}
+	return found;
+}
+
+const TreeTrunk *Level::find_trunk(float x0, float x1, float y) const {
+	for (const TreeTrunk &t : trunks) {
+		if (x1 >= t.x0 && x0 <= t.x1 && y >= t.y_top - 40.0f && y <= t.y_bottom + 2.0f) {
+			return &t;
+		}
+	}
+	return nullptr;
+}
+
+const TreePlatform *Level::bough_beside(const TreeTrunk &t, int side, float feet_y, float tol) const {
+	for (const TreePlatform &p : tree_platforms) {
+		if (p.tree != t.tree || p.side != side) {
+			continue;
+		}
+		if (std::abs(p.y - feet_y) <= tol) {
+			return &p;
+		}
+	}
+	return nullptr;
+}
+
 // ------------------------------------------------------------------ scenery
 
 void Level::build_background() {
@@ -369,7 +476,10 @@ void Level::build_background() {
 	// screen when the camera is centred at world x X lives at 960 + (X - 960) * s.
 	auto layer_x = [](float X, float s) { return SCREEN_W * 0.5f + (X - SCREEN_W * 0.5f) * s; };
 	auto world_x = [](float px, float s) { return (px - SCREEN_W * 0.5f) / s + SCREEN_W * 0.5f; };
-	auto layer_y = [](float screen_y, float s) { return screen_y + CAM_TOP_REF * s; };
+	// typical camera top when standing on the main ground line (3 rows above the
+	// map's bottom); scenery is laid out for that view
+	const float CAM_TOP_REF = (height - 3) * (float)TILE - 888.0f;
+	auto layer_y = [CAM_TOP_REF](float screen_y, float s) { return screen_y + CAM_TOP_REF * s; };
 
 	// --- far: Kilimanjaro + sun (savannah only) ---
 	{

@@ -2,6 +2,8 @@
 
 #include <godot_cpp/classes/character_body2d.hpp>
 
+#include "fruit_tree.h"
+
 namespace godot {
 
 class BaboonRig;
@@ -38,9 +40,10 @@ public:
 	float coyote_time = 0.10f;
 	float jump_buffer = 0.13f;
 	float double_tap_window = 0.25f;
-	// Gallop stamina (0..1). Drain is 0 until the energy bar is added.
-	float gallop_drain = 0.0f;   // per second while galloping
-	float gallop_regen = 0.35f;  // per second otherwise
+	// Gallop stamina (0..1): drains while galloping, refilled mostly by fruit
+	// (FruitSet::energy_per_fruit) and slowly by resting, so you're never stuck.
+	float gallop_drain = 0.12f;  // per second while galloping (~8 s from full)
+	float gallop_regen = 0.03f;  // per second otherwise
 	// climbing
 	float climb_up_speed = 170.0f;
 	float climb_down_speed = 240.0f;
@@ -102,6 +105,8 @@ private:
 	float mantle_duration = 0.6f;
 	float regrab_block = 0.0f; // after letting go of a wall, don't re-grab at once
 	float climb_face_x = 0.0f;
+	bool climb_on_trunk = false; // climbing a tree trunk (not a terrain face)
+	TreeTrunk climb_tr{};
 	float balance_target_x = 0.0f;
 
 	void update_gallop_input(float dt);
@@ -113,6 +118,9 @@ private:
 	bool find_balance_shift(Vector2 p, float &shift) const;
 	void step_mantle(float dt);
 	void step_climb(float dt);
+	void step_climb_trunk(float dt);
+	bool find_trunk_grab(Vector2 p, bool airborne);
+	void begin_trunk_climb(const TreeTrunk &t, int side);
 };
 
 } // namespace godot

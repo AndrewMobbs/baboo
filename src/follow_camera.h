@@ -23,6 +23,7 @@ protected:
 private:
 	Baboon *target = nullptr;
 	float lookahead = 0.0f;
+	float lookup = 0.0f;
 	float focus_y = 0.0f;
 };
 

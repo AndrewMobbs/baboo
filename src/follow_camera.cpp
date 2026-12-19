@@ -49,8 +49,12 @@ void FollowCamera::_physics_process(double p_delta) {
 		focus_y = damp(focus_y, p.y + 260.0f, 6.0f, dt);
 	}
 
+	// climbing up: look further up so the boughs above come into view
+	float lu_target = (target->grounded && v.y < -10.0f) ? 200.0f : 0.0f;
+	lookup = damp(lookup, lu_target, 1.5f, dt);
+
 	Vector2 cur = get_global_position();
-	Vector2 want(p.x + lookahead, focus_y - 110.0f);
+	Vector2 want(p.x + lookahead, focus_y - 110.0f - lookup);
 	if (closeup) {
 		set_global_position(Vector2(p.x, p.y - 50.0f));
 		return;

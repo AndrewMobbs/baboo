@@ -11,7 +11,7 @@ tools/run.sh         # build the extension and play
 tools/run.sh --editor
 ```
 
-Controls: ←/→ or A/D trot · double-tap and hold a direction to gallop · Space/W/↑ jump (hold for higher) · jump into a ledge to grab it and pull up · jump into a tall wall (or walk into it and press ↑) to climb: ↑/↓ or W/S climb, Space leaps off, pushing away lets go · R respawn. Gamepad: left stick / D-pad (double-tap to gallop, up/down to climb), A jump.
+Controls: ←/→ or A/D trot · double-tap and hold a direction to gallop · Space/W/↑ jump (hold for higher) · jump into a ledge to grab it and pull up · jump into a tall wall (or walk into it and press ↑) to climb: ↑/↓ or W/S climb, Space leaps off, pushing away lets go · fruit trees: press ↑ beside the trunk (or leap at it) to climb, climb to the top to pull up into the fork, push away from the trunk to step out onto a bough, ↓ on a bough beside the trunk to climb back down · fruit adds to your count and refills the gallop energy bar (galloping drains it; resting refills it slowly) · R respawn. Gamepad: left stick / D-pad (double-tap to gallop, up/down to climb), A jump.
 
 ## Layout
 
@@ -25,7 +25,7 @@ Controls: ←/→ or A/D trot · double-tap and hold a direction to gallop · Sp
 
 The baboon has no sprite sheets: it is drawn and animated procedurally every frame (distance-driven gait that blends a diagonal-pair trot into a bounding gallop, IK limbs, spring-simulated tail/head, squash & stretch, idle sitting, blinking).
 
-Game args after `--`: `--demo` (scripted input: trot, gallop, jumps), `--demo=climb` (use with `--start=222`: climb the end wall), `--demo=ledge` (use with `--start=38` for a step, `--start=86` for a one-way platform), `--demo=edge` (use with `--start=53`: stop overhanging a drop), `--closeup` (zoomed camera), `--start=<column>`.
+Game args after `--`: `--demo` (scripted input: trot, gallop, jumps), `--demo=climb` (use with `--start=222`: climb the end wall), `--demo=ledge` (use with `--start=38` for a step, `--start=86` for a one-way platform), `--demo=edge` (use with `--start=53`: stop overhanging a drop), `--demo=tree` (use with `--start=20`: climb a sycamore fig), `--demo=tall` (use with `--start=137`: climb a tall Ficus sur and hop up its crown), `--demo=leap` (use with `--start=17`), `--closeup` (zoomed camera), `--zoom=<z>` (e.g. 0.5 to see whole trees), `--start=<column>`.
 
 ## Builds
 
@@ -38,3 +38,7 @@ cd game && godot --headless --export-release Windows ../build/windows/baboo.exe
 ```
 
 Known: Linux release libs are built against Nix's glibc (currently needs glibc ≥ 2.43); for distribution they'll need building against an older glibc.
+
+## Fruit trees
+
+Climbable trees are generated procedurally from a seed per map cell (`Y` sycamore fig *Ficus sycomorus*, `J` jackalberry *Diospyros mespiliformis*, `S` Cape fig *Ficus sur*, `A` tamarind *Tamarindus indica*): trunk, fork, low boughs, a ladder of crown tiers, foliage and oversized fruit all vary per tree. The species are among the commonest fruit in olive baboon diets in the field data of Kunz (2009, Comoé NP) and other West/East African studies. Boughs are one-way platforms; the trunk isn't solid, so walking past a tree passes it.

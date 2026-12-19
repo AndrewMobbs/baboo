@@ -1,6 +1,7 @@
 #include "game.h"
 #include "baboon.h"
 #include "follow_camera.h"
+#include "fruit.h"
 #include "level.h"
 
 #include <godot_cpp/classes/canvas_layer.hpp>
@@ -111,6 +112,11 @@ void Game::setup_hud() {
 	l->add_theme_constant_override("outline_size", 6);
 	l->add_theme_font_size_override("font_size", 22);
 	cl->add_child(l);
+
+	hud = memnew(Hud);
+	hud->set_name("Hud");
+	cl->add_child(hud);
+	hud->setup(fruit_set, player);
 }
 
 void Game::_ready() {
@@ -136,9 +142,16 @@ void Game::_ready() {
 			demo_name = a.substr(7);
 		} else if (a == "--closeup") {
 			closeup = true;
+		} else if (a.begins_with("--zoom=")) {
+			zoom = a.substr(7).to_float(); // < 1 zooms out (whole trees in view, for captures)
 		} else if (a.begins_with("--start=")) {
-			spawn.x = (a.substr(8).to_int() + 0.5f) * Level::TILE;
-			spawn.y = 200.0f;
+			int col = a.substr(8).to_int();
+			spawn.x = (col + 0.5f) * Level::TILE;
+			int row = 0; // stand on the first ground in that column
+			while (row < level->get_height_px() / Level::TILE && !level->is_solid_cell(col, row)) {
+				row++;
+			}
+			spawn.y = row * (float)Level::TILE - 1.0f;
 		}
 	}
 
@@ -157,6 +170,12 @@ void Game::_ready() {
 	add_child(camera);
 	camera->make_current();
 	camera->set_target(player);
+	if (zoom > 0.0f) {
+		camera->set_zoom(Vector2(zoom, zoom));
+		camera->set_limit(SIDE_TOP, -100000);
+		camera->set_limit(SIDE_LEFT, -100000);
+		camera->set_limit(SIDE_RIGHT, 100000);
+	}
 	if (closeup) {
 		camera->closeup = true;
 		camera->set_zoom(Vector2(3.0f, 3.0f));
@@ -165,6 +184,12 @@ void Game::_ready() {
 		camera->set_limit(SIDE_TOP, -100000);
 		camera->set_limit(SIDE_BOTTOM, 100000);
 	}
+
+	fruit_set = memnew(FruitSet);
+	fruit_set->set_name("Fruit");
+	fruit_set->set_z_index(3);
+	add_child(fruit_set);
+	fruit_set->setup(level->get_fruit_spots(), player);
 
 	setup_hud();
 
@@ -176,6 +201,37 @@ void Game::_ready() {
 			{ 2.6f, "move_up", true }, { 6.5f, "move_up", false },
 			{ 7.0f, "move_down", true }, { 8.6f, "move_down", false },
 			{ 9.0f, "move_right", false }, { 9.0f, "jump", true }, { 9.3f, "jump", false },
+		};
+	} else if (demo && demo_name == "tree") {
+		// walk to a trunk, press Up (also jump, as on a keyboard) to climb, top out
+		// into the fork, then walk out along a bough (use --start=20)
+		demo_steps = {
+			{ 0.4f, "move_right", true }, { 0.95f, "move_right", false },
+			{ 1.2f, "move_up", true }, { 1.2f, "jump", true }, { 1.3f, "jump", false },
+			{ 4.5f, "move_up", false },
+			{ 5.0f, "move_right", true }, { 6.0f, "move_right", false },
+			{ 6.3f, "jump", true }, { 6.6f, "jump", false },
+		};
+	} else if (demo && demo_name == "leap") {
+		// trot at a trunk and leap onto it, climb a little, then step out onto a
+		// low bough (use --start=17)
+		demo_steps = {
+			{ 0.3f, "move_right", true },
+			{ 1.2f, "jump", true }, { 1.5f, "jump", false },
+			{ 2.0f, "move_right", false },
+			{ 2.0f, "move_up", true }, { 2.5f, "move_up", false },
+			{ 3.0f, "move_left", true }, { 3.4f, "move_left", false },
+		};
+	} else if (demo && demo_name == "tall") {
+		// climb a tall Ficus sur and hop up its crown tiers (use --start=137)
+		demo_steps = {
+			{ 0.3f, "move_right", true }, { 0.85f, "move_right", false },
+			{ 1.0f, "move_up", true }, { 4.0f, "move_up", false },
+			{ 4.6f, "jump", true }, { 5.0f, "jump", false },
+			{ 6.0f, "jump", true }, { 6.4f, "jump", false },
+			{ 7.4f, "jump", true }, { 7.8f, "jump", false },
+			{ 8.8f, "jump", true }, { 9.2f, "jump", false },
+			{ 10.2f, "jump", true }, { 10.6f, "jump", false },
 		};
 	} else if (demo && demo_name == "edge") {
 		// trot to the drop at the end of a block and stop overhanging it (use --start=53)

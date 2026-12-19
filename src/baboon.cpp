@@ -55,6 +55,7 @@ void Baboon::_ready() {
 
 void Baboon::respawn() {
 	move_state = MOVE_NORMAL;
+	climb_on_trunk = false;
 	set_position(respawn_point);
 	set_velocity(Vector2());
 	reset_physics_interpolation();
@@ -106,7 +107,7 @@ bool Baboon::body_fits(Vector2 feet) const {
 // Is there ground (solid, or a one-way platform's top) right under x?
 bool Baboon::ground_under(float x, float feet_y) const {
 	const int col = Level::cell_of(x), row = Level::cell_of(feet_y + 2.0f);
-	if (level->is_solid_cell(col, row)) {
+	if (level->is_solid_cell(col, row) || level->tree_platform_at(x, feet_y)) {
 		return true;
 	}
 	if (level->is_platform_cell(col, row)) {
@@ -170,17 +171,15 @@ bool Baboon::try_ledge_grab(Vector2 p, bool allow_solid, bool allow_platform) {
 		}
 	}
 	if (allow_platform) {
-		// a one-way platform overhead that the jump didn't quite clear
+		// a one-way platform or tree bough overhead that the jump didn't quite clear
 		const float hand_x = p.x + f * 30.0f;
-		const int col = Level::cell_of(hand_x);
-		for (int r = r0; r <= r1 + 1; r++) {
-			float top = r * T;
-			float d = p.y - top;
-			if (d < ledge_reach_min || d > ledge_reach_max || !level->is_platform_cell(col, r)) {
-				continue;
-			}
+		float top;
+		if (level->find_platform_top(hand_x, p.y - ledge_reach_max, p.y - ledge_reach_min, top)) {
 			Vector2 end(hand_x + f * 12.0f, top - 0.5f);
-			if (body_fits(end) && level->is_platform_cell(Level::cell_of(end.x), r)) {
+			if (!ground_under(end.x, top)) {
+				end.x = hand_x;
+			}
+			if (body_fits(end) && ground_under(end.x, top)) {
 				return start_mantle(Vector2(hand_x, top), false, end);
 			}
 		}
@@ -322,6 +321,118 @@ void Baboon::step_climb(float dt) {
 	}
 }
 
+// ------------------------------------------------------------------ trees
+
+void Baboon::begin_trunk_climb(const TreeTrunk &t, int side) {
+	move_state = MOVE_CLIMB;
+	climb_on_trunk = true;
+	climb_tr = t;
+	climb_side = side;
+	facing = side;
+	climb_face_x = side > 0 ? t.x0 : t.x1;
+	Vector2 p = get_position();
+	p.x = climb_face_x - side * (HALF_W + 0.6f);
+	p.y = Math::min(p.y, t.y_bottom);
+	set_position(p);
+	set_velocity(Vector2());
+	galloping = false;
+	jumping = false;
+	gallop_jump = false;
+	buffer_timer = 0.0f;
+}
+
+// Grab a trunk: in the air when leaping at it, or (on the ground / a bough) by
+// pressing up or down beside it. Walking past at ground level does nothing.
+bool Baboon::find_trunk_grab(Vector2 p, bool airborne) {
+	if (!level) {
+		return false;
+	}
+	if (airborne) {
+		const float front = p.x + facing * HALF_W;
+		// window from 50 px behind the body's front edge to 12 px ahead of it
+		const float a = front - facing * 50.0f, b = front + facing * 12.0f;
+		const TreeTrunk *t = level->find_trunk(Math::min(a, b), Math::max(a, b), p.y - BODY_H * 0.5f);
+		if (!t) {
+			return false;
+		}
+		float face = facing > 0 ? t->x0 : t->x1;
+		float gap = (face - front) * facing;
+		if (gap < -50.0f || gap > 12.0f || p.y - BODY_H * 0.5f < t->y_top) {
+			return false;
+		}
+		begin_trunk_climb(*t, facing);
+		return true;
+	}
+	const TreeTrunk *t = level->find_trunk(p.x - HALF_W - 40.0f, p.x + HALF_W + 40.0f, p.y);
+	if (!t) {
+		return false;
+	}
+	float cx = (t->x0 + t->x1) * 0.5f;
+	begin_trunk_climb(*t, p.x < cx ? 1 : -1);
+	return true;
+}
+
+void Baboon::step_climb_trunk(float dt) {
+	(void)dt;
+	Input *in = Input::get_singleton();
+	const int f = climb_side;
+	const bool up = in->is_action_pressed("move_up");
+	const bool down = in->is_action_pressed("move_down");
+	Vector2 p = get_position();
+
+	if (in->is_action_just_pressed("jump") && !up) { // leap off
+		move_state = MOVE_NORMAL;
+		climb_on_trunk = false;
+		facing = -f;
+		set_velocity(Vector2(-f * wall_jump_push, -std::sqrt(2.0f * gravity * wall_jump_height)));
+		jumping = true;
+		jump_count++;
+		regrab_block = 0.3f;
+		grounded = false;
+		return;
+	}
+	if (move_input * f < -0.5f) {
+		// step out onto a bough on this side, if there's one at the feet; else let go
+		const TreePlatform *b = level->bough_beside(climb_tr, -f, p.y, 30.0f);
+		move_state = MOVE_NORMAL;
+		climb_on_trunk = false;
+		facing = -f;
+		regrab_block = 0.3f;
+		if (b) {
+			set_position(Vector2(p.x, b->y - 0.5f));
+			set_velocity(Vector2());
+			grounded = true;
+		} else {
+			set_velocity(Vector2(-f * 90.0f, 0.0f));
+			grounded = false;
+		}
+		return;
+	}
+
+	float vy = 0.0f;
+	if (up && !down) {
+		vy = -climb_up_speed;
+	} else if (down && !up) {
+		vy = climb_down_speed;
+	}
+	// hands at the fork: pull up into it
+	if (vy < 0.0f && p.y - climb_hand_height < climb_tr.y_top) {
+		climb_on_trunk = false;
+		start_mantle(Vector2(climb_face_x, climb_tr.y_top), true, Vector2((climb_tr.x0 + climb_tr.x1) * 0.5f, climb_tr.y_top - 0.5f));
+		return;
+	}
+	set_velocity(Vector2(0.0f, vy));
+	move_and_slide(); // terrain only (boughs are on another layer while on the trunk)
+	p = get_position();
+	p.x = climb_face_x - f * (HALF_W + 0.6f);
+	set_position(p);
+	grounded = true;
+	if (down && is_on_floor()) {
+		move_state = MOVE_NORMAL;
+		climb_on_trunk = false;
+	}
+}
+
 // ------------------------------------------------------------------ physics
 
 void Baboon::_physics_process(double p_delta) {
@@ -342,8 +453,14 @@ void Baboon::_physics_process(double p_delta) {
 		step_mantle(dt);
 		return;
 	}
+	// tree boughs (layer 2) are walkable except while climbing a trunk through them
+	set_collision_mask(move_state == MOVE_CLIMB && climb_on_trunk ? 1 : 3);
 	if (move_state == MOVE_CLIMB) {
-		step_climb(dt);
+		if (climb_on_trunk) {
+			step_climb_trunk(dt);
+		} else {
+			step_climb(dt);
+		}
 		return;
 	}
 
@@ -406,10 +523,24 @@ void Baboon::_physics_process(double p_delta) {
 		}
 	}
 
+	// --- trees: press up beside a trunk (or down, standing on a bough or the fork) ---
+	if (on_floor && (in->is_action_just_pressed("move_up") || in->is_action_just_pressed("move_down"))) {
+		Vector2 p = get_position();
+		bool on_tree = level && level->tree_platform_at(p.x, p.y, 4.0f);
+		bool want = in->is_action_just_pressed("move_up") ? !on_tree : on_tree;
+		if (want && find_trunk_grab(p, false)) {
+			if (on_tree) {
+				set_position(get_position() + Vector2(0.0f, 2.0f)); // off the bough, onto the trunk
+			}
+			return;
+		}
+	}
+
 	// --- climb from the ground: walk into a climbable face and press up ---
 	if (on_floor && in->is_action_just_pressed("move_up") && move_input * facing > 0.3f) {
 		float fx;
 		if (find_climb_face(get_position(), facing, fx)) {
+			climb_on_trunk = false;
 			move_state = MOVE_CLIMB;
 			climb_side = facing;
 			climb_face_x = fx;
@@ -474,8 +605,12 @@ void Baboon::_physics_process(double p_delta) {
 		if (v.y > -250.0f && try_ledge_grab(p, toward, toward || in->is_action_pressed("jump"))) {
 			return;
 		}
+		if (toward && find_trunk_grab(p, true)) {
+			return;
+		}
 		float fx;
 		if (toward && find_climb_face(p, facing, fx)) {
+			climb_on_trunk = false;
 			move_state = MOVE_CLIMB;
 			climb_side = facing;
 			climb_face_x = fx;

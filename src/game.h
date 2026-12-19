@@ -10,6 +10,8 @@ namespace godot {
 class Baboon;
 class FollowCamera;
 class Level;
+class FruitSet;
+class Hud;
 
 // Root node: sets up input, builds the level, spawns the player and camera.
 // Command-line (after `--`): --demo[=climb|ledge]  runs a scripted input sequence (for capture)
@@ -33,10 +35,13 @@ private:
 	Level *level = nullptr;
 	Baboon *player = nullptr;
 	FollowCamera *camera = nullptr;
+	FruitSet *fruit_set = nullptr;
+	Hud *hud = nullptr;
 	Ref<ShaderMaterial> sky_mat;
 	bool demo = false;
 	String demo_name;
 	bool closeup = false;
+	float zoom = 0.0f;
 	float demo_t = 0.0f;
 	size_t demo_i = 0;
 	std::vector<DemoStep> demo_steps;

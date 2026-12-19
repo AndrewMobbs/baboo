@@ -1,0 +1,244 @@
+#include "fruit.h"
+#include "baboon.h"
+
+#include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/font.hpp>
+#include <godot_cpp/classes/theme_db.hpp>
+#include <godot_cpp/core/math.hpp>
+
+#include <cmath>
+
+using namespace godot;
+
+namespace {
+
+constexpr float PI = 3.14159265358979f;
+constexpr float TAU = 6.28318530717959f;
+
+Color hex(uint32_t c, float a = 1.0f) {
+	return Color(((c >> 16) & 0xff) / 255.0f, ((c >> 8) & 0xff) / 255.0f, (c & 0xff) / 255.0f, a);
+}
+const Color C_OUTLINE = hex(0x2a2316);
+
+struct FruitLook {
+	Color fill, shade, light;
+};
+// Ripe colours pushed brighter than life so prizes pop against the foliage.
+const FruitLook LOOKS[4] = {
+	{ hex(0xe0587a), hex(0xa83a58), hex(0xffd0d8) }, // sycamore fig: rosy pink-red
+	{ hex(0xf7b52e), hex(0xcf8418), hex(0xfff2b8) }, // jackalberry: golden orange
+	{ hex(0xf36b26), hex(0xbd4515), hex(0xffd2a6) }, // Cape fig (Ficus sur): orange-red
+	{ hex(0xcf8d4c), hex(0x9c6230), hex(0xf6cf96) }, // tamarind pods: cinnamon
+};
+
+void round_fruit(CanvasItem *ci, Vector2 c, float r, const FruitLook &L) {
+	ci->draw_circle(c, r, L.shade, true, -1.0f, true);
+	ci->draw_circle(c + Vector2(-0.18f, -0.22f) * r, r * 0.78f, L.fill, true, -1.0f, true);
+	ci->draw_circle(c + Vector2(-0.38f, -0.42f) * r, r * 0.26f, L.light, true, -1.0f, true);
+}
+
+void star(CanvasItem *ci, Vector2 c, float r, Color col) {
+	if (r < 4.0f) { // the triangulator rejects very small polygons
+		if (r > 0.5f) {
+			ci->draw_circle(c, r * 0.5f, col, true, -1.0f, true);
+		}
+		return;
+	}
+	PackedVector2Array p;
+	for (int i = 0; i < 8; i++) {
+		float a = PI * 0.25f * i;
+		float rr = (i % 2 == 0) ? r : r * 0.3f;
+		p.push_back(c + Vector2(std::cos(a), std::sin(a)) * rr);
+	}
+	ci->draw_colored_polygon(p, col);
+}
+
+} // namespace
+
+void FruitSet::draw_prize(CanvasItem *ci, Vector2 c, int kind, float s, float glow) {
+	kind = Math::clamp(kind, 0, 3);
+	const FruitLook &L = LOOKS[kind];
+	if (glow > 0.0f) {
+		ci->draw_circle(c, 38.0f * s, Color(1.0f, 0.93f, 0.55f, 0.10f * glow), true, -1.0f, true);
+		ci->draw_circle(c, 27.0f * s, Color(1.0f, 0.95f, 0.65f, 0.22f * glow), true, -1.0f, true);
+	}
+	if (kind == TREE_TAMARIND) {
+		// two beaded, gently curved pods hanging from a stalk
+		for (int pod = 0; pod < 2; pod++) {
+			float sx = pod == 0 ? -6.0f : 7.0f;
+			float bend = pod == 0 ? -0.25f : 0.3f;
+			std::vector<Vector2> beads;
+			for (int i = 0; i < 5; i++) {
+				float u = i / 4.0f;
+				beads.push_back(c + Vector2(sx + bend * 22.0f * u * u, -14.0f + 30.0f * u) * s);
+			}
+			for (const Vector2 &b : beads) {
+				ci->draw_circle(b, 7.6f * s, C_OUTLINE, true, -1.0f, true);
+			}
+			for (const Vector2 &b : beads) {
+				round_fruit(ci, b, 5.6f * s, L);
+			}
+		}
+		ci->draw_line(c + Vector2(-6.0f, -18.0f) * s, c + Vector2(7.0f, -18.0f) * s, C_OUTLINE, 2.5f * s, true);
+		return;
+	}
+	Vector2 pts[4];
+	int n;
+	float r;
+	if (kind == TREE_CAPE_FIG) { // bigger figs, crowded in a clump
+		n = 4;
+		r = 10.5f;
+		pts[0] = Vector2(-9.5f, 3.0f);
+		pts[1] = Vector2(9.5f, 4.0f);
+		pts[2] = Vector2(0.0f, -7.0f);
+		pts[3] = Vector2(0.5f, 12.0f);
+	} else {
+		n = 3;
+		r = kind == TREE_JACKALBERRY ? 9.5f : 9.5f;
+		pts[0] = Vector2(-8.5f, 3.0f);
+		pts[1] = Vector2(8.5f, 4.0f);
+		pts[2] = Vector2(0.0f, -7.0f);
+	}
+	// stalks
+	for (int i = 0; i < n; i++) {
+		ci->draw_line(c + Vector2(0.0f, -17.0f) * s, c + pts[i] * s, C_OUTLINE, 2.2f * s, true);
+	}
+	for (int i = 0; i < n; i++) {
+		ci->draw_circle(c + pts[i] * s, (r + 2.6f) * s, C_OUTLINE, true, -1.0f, true);
+	}
+	for (int i = 0; i < n; i++) {
+		round_fruit(ci, c + pts[i] * s, r * s, L);
+		if (kind == TREE_JACKALBERRY) { // green four-lobed calyx cap
+			star(ci, c + (pts[i] + Vector2(0.0f, -r * 0.8f)) * s, 5.0f * s, hex(0x4f6e2a));
+		} else { // the fig's "eye"
+			ci->draw_circle(c + (pts[i] + Vector2(0.5f, r * 0.62f)) * s, 1.3f * s, L.shade.darkened(0.3f), true, -1.0f, true);
+		}
+	}
+}
+
+void FruitSet::setup(const std::vector<FruitSpot> &p_spots, Baboon *p_player) {
+	player = p_player;
+	items.clear();
+	for (size_t i = 0; i < p_spots.size(); i++) {
+		Item it;
+		it.pos = p_spots[i].pos;
+		it.kind = p_spots[i].kind;
+		it.phase = std::fmod(p_spots[i].pos.x * 0.013f + p_spots[i].pos.y * 0.007f, TAU);
+		items.push_back(it);
+	}
+	collected = 0;
+}
+
+void FruitSet::_process(double p_delta) {
+	if (Engine::get_singleton()->is_editor_hint()) {
+		return;
+	}
+	const float dt = (float)p_delta;
+	t += dt;
+	if (player) {
+		const Vector2 body = player->get_global_position() + Vector2(0.0f, -42.0f);
+		for (Item &it : items) {
+			if (it.taken) {
+				it.taken_t += dt;
+				continue;
+			}
+			if (body.distance_to(it.pos) < pickup_radius) {
+				it.taken = true;
+				collected++;
+				player->energy = Math::min(1.0f, player->energy + energy_per_fruit);
+				const FruitLook &L = LOOKS[Math::clamp(it.kind, 0, 3)];
+				for (int k = 0; k < 14; k++) {
+					float a = TAU * k / 14.0f + it.phase;
+					float sp = 120.0f + 90.0f * ((k * 37) % 7) / 7.0f;
+					sparks.push_back({ it.pos, Vector2(std::cos(a), std::sin(a)) * sp, 0.55f, 0.55f, k % 2 ? 5.0f : 7.0f, k % 3 == 0 ? Color(1.0f, 0.95f, 0.6f) : L.fill });
+				}
+			}
+		}
+	}
+	for (Spark &s : sparks) {
+		s.life -= dt;
+		s.p += s.v * dt;
+		s.v *= std::exp(-5.0f * dt);
+		s.v.y += 120.0f * dt;
+	}
+	for (size_t i = 0; i < sparks.size();) {
+		if (sparks[i].life <= 0.0f) {
+			sparks[i] = sparks.back();
+			sparks.pop_back();
+		} else {
+			i++;
+		}
+	}
+	queue_redraw();
+}
+
+void FruitSet::_draw() {
+	for (const Item &it : items) {
+		if (it.taken) {
+			if (it.taken_t < 0.25f) { // pop: swell, fade, and a ring
+				float k = it.taken_t / 0.25f;
+				draw_arc(it.pos, 20.0f + 40.0f * k, 0.0f, TAU, 32, Color(1.0f, 0.95f, 0.6f, 1.0f - k), 4.0f * (1.0f - k) + 1.0f, true);
+			}
+			continue;
+		}
+		float bob = std::sin(t * 2.2f + it.phase) * 3.0f;
+		float glow = 0.75f + 0.25f * std::sin(t * 3.1f + it.phase * 1.7f);
+		draw_prize(this, it.pos + Vector2(0.0f, bob), it.kind, 1.0f, glow);
+		// an occasional twinkle
+		float tw = std::fmod(t * 0.7f + it.phase, 2.4f);
+		if (tw < 0.3f) {
+			float a = std::sin(tw / 0.3f * PI);
+			star(this, it.pos + Vector2(-12.0f, -16.0f + bob), 9.0f * a, Color(1, 1, 0.9f, 0.9f * a));
+		}
+	}
+	for (const Spark &s : sparks) {
+		float k = s.life / s.max_life;
+		Color c = s.c;
+		c.a *= k;
+		star(this, s.p, s.size * (0.5f + 0.5f * k), c);
+	}
+}
+
+// ------------------------------------------------------------------ HUD
+
+void Hud::_process(double p_delta) {
+	t += (float)p_delta;
+	if (fruit && fruit->get_collected() != shown) {
+		if (shown >= 0) {
+			bump = 1.0f;
+		}
+		shown = fruit->get_collected();
+	}
+	bump = Math::max(0.0f, bump - (float)p_delta * 4.0f);
+	queue_redraw();
+}
+
+void Hud::_draw() {
+	if (!fruit || !player) {
+		return;
+	}
+	Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();
+	const float x = 1920.0f - 330.0f, y = 70.0f;
+
+	// fruit count
+	float s = 1.25f + 0.35f * bump;
+	FruitSet::draw_prize(this, Vector2(x + 24.0f, y - 6.0f), TREE_SYCAMORE_FIG, s, 0.6f);
+	String txt = vformat("%d / %d", fruit->get_collected(), fruit->get_total());
+	draw_string_outline(font, Vector2(x + 62.0f, y + 6.0f), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 8, Color(0.1f, 0.07f, 0.03f, 0.85f));
+	draw_string(font, Vector2(x + 62.0f, y + 6.0f), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1.0f, 0.97f, 0.88f));
+
+	// gallop energy
+	const float bx = x + 2.0f, by = y + 34.0f, bw = 250.0f, bh = 18.0f;
+	float e = Math::clamp(player->energy, 0.0f, 1.0f);
+	draw_rect(Rect2(bx - 3.0f, by - 3.0f, bw + 6.0f, bh + 6.0f), Color(0.1f, 0.07f, 0.03f, 0.8f), true);
+	draw_rect(Rect2(bx, by, bw, bh), Color(0.25f, 0.2f, 0.12f, 0.9f), true);
+	Color fill = e > 0.5f ? Color(0.55f, 0.78f, 0.25f).lerp(Color(0.95f, 0.82f, 0.25f), (1.0f - e) * 2.0f)
+						  : Color(0.95f, 0.82f, 0.25f).lerp(Color(0.92f, 0.32f, 0.18f), (0.5f - e) * 2.0f);
+	if (e < 0.15f) {
+		fill = fill.lerp(Color(1, 1, 1), 0.3f + 0.3f * std::sin(t * 12.0f));
+	}
+	draw_rect(Rect2(bx, by, bw * e, bh), fill, true);
+	draw_rect(Rect2(bx, by, bw * e, bh * 0.35f), Color(1, 1, 1, 0.25f), true);
+	draw_string_outline(font, Vector2(bx + 6.0f, by + bh + 22.0f), "gallop", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0.1f, 0.07f, 0.03f, 0.8f));
+	draw_string(font, Vector2(bx + 6.0f, by + bh + 22.0f), "gallop", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.85f));
+}
