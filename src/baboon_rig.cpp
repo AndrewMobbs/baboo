@@ -266,8 +266,18 @@ void BaboonRig::_process(double p_delta) {
 
 void BaboonRig::update_pose(float dt) {
 	const Vector2 vel = body->get_velocity();
-	const bool ground = body->grounded;
-	const float speed = std::abs(vel.x);
+	const bool climbing = body->move_state == Baboon::MOVE_CLIMB;
+	const bool mantling = body->move_state == Baboon::MOVE_MANTLE;
+	const bool ground = body->grounded || climbing || mantling;
+	const float speed = climbing ? std::abs(vel.y) : std::abs(vel.x);
+	if (climbing) {
+		wall_side = body->climb_side;
+	}
+	wallk = damp(wallk, climbing ? 1.0f : 0.0f, climbing ? 10.0f : 14.0f, dt);
+	if (wallk < 0.001f) {
+		wallk = 0.0f;
+	}
+	mantle_w = damp(mantle_w, mantling ? 1.0f - smoothstep(0.80f, 1.0f, body->mantle_t) : 0.0f, mantling ? 30.0f : 20.0f, dt);
 
 	// --- facing turn: squash through zero width like a cartoon turnaround ---
 	// Quick pivot: width collapses to ~35% and flips (about 0.1 s), with a little
@@ -281,13 +291,18 @@ void BaboonRig::update_pose(float dt) {
 	float turn_k = 1.0f - std::abs(fv);
 	float sx = (fv < 0 ? -1.0f : 1.0f) * (0.35f + 0.65f * std::abs(fv));
 	set_scale(Vector2(sx * RIG_SCALE, (1.0f + 0.06f * turn_k) * RIG_SCALE));
+	// on a wall: rotate so local "down" points into the wall and "forward" is up;
+	// the rig's ground line sits on the wall face
+	set_rotation(-PI * 0.5f * wall_side * wallk);
+	set_position(Vector2(wall_side * 46.0f, -60.0f) * wallk);
 	const float fsign = facing_vis >= 0 ? 1.0f : -1.0f;
 
 	// local (facing-relative) velocity & smoothed acceleration
-	Vector2 lvel(vel.x * fsign, vel.y);
+	Vector2 lvel = climbing ? Vector2(-vel.y, 0.0f) : Vector2(vel.x * fsign, vel.y);
 	Vector2 acc = (vel - prev_vel) / dt;
 	prev_vel = vel;
 	acc.x *= fsign;
+	acc *= (1.0f - wallk);
 	accel_s = lerpv(accel_s, acc, 1.0f - std::exp(-12.0f * dt));
 
 	// --- events ---
@@ -324,9 +339,9 @@ void BaboonRig::update_pose(float dt) {
 	air = damp(air, ground ? 0.0f : 1.0f, ground ? 22.0f : 9.0f, dt);
 	vy_n = damp(vy_n, Math::clamp(vel.y / 900.0f, -1.0f, 1.0f), 10.0f, dt);
 	skid = damp(skid, body->skidding ? 1.0f : 0.0f, 14.0f, dt);
-	lean = damp(lean, Math::clamp(accel_s.x / 2500.0f, -1.0f, 1.0f), 6.0f, dt);
+	lean = damp(lean, Math::clamp(accel_s.x / 2500.0f, -1.0f, 1.0f) * (1.0f - wallk), 6.0f, dt);
 
-	const bool idle = ground && speed < 4.0f && body->move_input == 0.0f;
+	const bool idle = ground && speed < 4.0f && body->move_input == 0.0f && !climbing && !mantling;
 	idle_time = idle ? idle_time + dt : 0.0f;
 	sit = damp(sit, idle_time > 2.2f ? 1.0f : 0.0f, idle_time > 2.2f ? 2.6f : 14.0f, dt);
 
@@ -340,7 +355,9 @@ void BaboonRig::update_pose(float dt) {
 	stride_cur = lerpf(lerpf(90.0f, 150.0f, trot_k), 320.0f, gait);
 	duty_cur = lerpf(lerpf(0.66f, 0.46f, trot_k), 0.32f, gait);
 	lift_cur = lerpf(lerpf(10.0f, 22.0f, trot_k), 38.0f, gait);
-	if (ground) {
+	if (climbing) {
+		phase = fract(phase + lvel.x * dt / stride_cur); // climbing down runs the cycle backwards
+	} else if (ground) {
 		phase = fract(phase + speed * dt / stride_cur);
 	}
 	const float P = phase * TAU;
@@ -372,6 +389,9 @@ void BaboonRig::update_pose(float dt) {
 		sh_y += ga * 5.0f;
 	}
 	sh_y += lean * 6.0f; // acceleration lean (head down when pushing off)
+	// hug the wall when climbing
+	hip_y += wallk * 16.0f;
+	sh_y += wallk * 14.0f;
 	// breathing when idle
 	breathe = std::sin(t * 2.4f) * (1.0f - amp);
 	sh_y += breathe * 0.8f;
@@ -398,6 +418,20 @@ void BaboonRig::update_pose(float dt) {
 
 	hip = lerpv(lerpv(g_hip, a_hip, air), s_hip, sit);
 	shoulder = lerpv(lerpv(g_sh, a_sh, air), s_sh, sit);
+
+	// ledge pull-up: hands fixed on the edge; the body rises beside it (arms
+	// bent -> pressing straight), then rolls forward over it into a stand
+	if (mantle_w > 0.0f) {
+		mantle_inv = get_global_transform().affine_inverse();
+		const Vector2 C = body->mantle_corner, B = body->get_global_position();
+		const float f = (float)body->mantle_dir;
+		mk_up = 1.0f - clamp01((B.y - C.y) / 90.0f);
+		mk_fwd = clamp01(((B.x - C.x) * f + 47.0f) / 99.0f);
+		Vector2 sh_w(C.x + f * (-12.0f + 104.0f * mk_fwd), B.y - 66.0f - 13.0f * mk_fwd);
+		Vector2 hip_w(C.x + f * (-40.0f + 52.0f * mk_fwd), B.y - 4.0f - 67.0f * smooth01(mk_fwd));
+		shoulder = lerpv(shoulder, mantle_inv.xform(sh_w), mantle_w);
+		hip = lerpv(hip, mantle_inv.xform(hip_w), mantle_w);
+	}
 	Vector2 sp = shoulder - hip;
 	pitch = std::atan2(sp.y, sp.x);
 	Vector2 n = Vector2(sp.y, -sp.x).normalized(); // "up" normal of the spine
@@ -448,7 +482,9 @@ void BaboonRig::update_pose(float dt) {
 	float head_target = pitch * 0.35f * (1.0f - sit) // partial stabilisation against body pitch
 			+ 0.05f + gait * amp * 0.14f      // head lower when running
 			- air * (vy_n < 0 ? 0.25f : -0.15f) * std::abs(vy_n)
-			- sit * 0.12f + look - skid * 0.25f + lean * 0.10f;
+			- sit * 0.12f + look - skid * 0.25f + lean * 0.10f
+			+ wallk * 1.0f; // on a wall, look up the trunk rather than at the sky
+	head_target = lerpf(head_target, -0.25f, mantle_w); // look over the edge
 	spring(head_ang, head_ang_v, head_target, 3.0f, 0.6f, dt);
 
 	// --- face ---
@@ -459,8 +495,8 @@ void BaboonRig::update_pose(float dt) {
 	}
 	blink = Math::max(0.0f, blink - dt * 7.0f);
 	mouth = Math::max(0.0f, mouth - dt * 1.4f);
-	effort = damp(effort, gait * amp, 4.0f, dt);
-	brow = damp(brow, air * (vy_n < 0 ? 1.0f : 0.4f) + skid * 0.6f, 8.0f, dt);
+	effort = damp(effort, Math::max(gait * amp, Math::max(mantle_w * 0.9f, wallk * amp * 0.5f)), 4.0f, dt);
+	brow = damp(brow, air * (vy_n < 0 ? 1.0f : 0.4f) + skid * 0.6f + mantle_w * 0.5f, 8.0f, dt);
 	ear_twitch = Math::max(0.0f, ear_twitch - dt * 6.0f);
 	if (idle && std::fmod(t, 3.7f) < dt) {
 		ear_twitch = 1.0f;
@@ -523,11 +559,37 @@ void BaboonRig::solve_leg(Leg &leg, float dt) {
 	Vector2 contact = lerpv(lerpv(g_contact, a_contact, air), s_contact, sit);
 	heel = lerpf(lerpf(heel, leg.fore ? 0.5f : 0.9f, air), leg.fore ? 0.0f : 0.1f, sit);
 
+	// ledge pull-up (world space): hands grip the edge and walk on once over it;
+	// feet scrabble on the wall face (or kick below a platform), then step up
+	if (mantle_w > 0.0f) {
+		const Vector2 C = body->mantle_corner, B = body->get_global_position();
+		const float f = (float)body->mantle_dir;
+		const float dpt = leg.near_side ? 0.0f : 6.0f;
+		Vector2 cw;
+		if (leg.fore) {
+			float walk_on = smoothstep(0.35f, 1.0f, mk_fwd);
+			cw = C + Vector2(f * (8.0f + dpt + 70.0f * walk_on), 0.0f);
+		} else {
+			float ph = leg.near_side ? 0.0f : PI;
+			Vector2 low;
+			if (body->mantle_wall) {
+				float kick = 0.5f + 0.5f * std::sin(t * 17.0f + ph);
+				low = Vector2(C.x - f * 1.0f, Math::max(B.y - 4.0f - 22.0f * kick, C.y + 10.0f));
+			} else {
+				low = B + Vector2(f * (-14.0f + 8.0f * std::sin(t * 11.0f + ph)), 8.0f + 6.0f * std::cos(t * 11.0f + ph));
+			}
+			Vector2 top = C + Vector2(f * (6.0f + dpt + 60.0f * smoothstep(0.3f, 1.0f, mk_fwd)), 0.0f);
+			cw = lerpv(low, top, smoothstep(0.65f, 0.95f, mk_up));
+		}
+		contact = lerpv(contact, mantle_inv.xform(cw), mantle_w);
+		heel = lerpf(heel, leg.fore ? 0.0f : 0.4f, mantle_w);
+	}
+
 	if (leg.fore) {
 		// digitigrade hand: fingers on the ground, wrist above.
 		float l1 = 30.0f, l2 = 29.0f;
 		Vector2 wrist_target = contact + Vector2(-4.0f + heel * 3.0f, -9.0f + heel * 2.0f);
-		wrist_target = keep_below(leg.root, wrist_target, 22.0f * (1.0f - sit));
+		wrist_target = lerpv(keep_below(leg.root, wrist_target, 22.0f * (1.0f - sit)), wrist_target, mantle_w);
 		ik(leg.root, wrist_target, l1, l2, 1.0f, leg.joint, leg.wrist);
 		leg.contact = leg.wrist + (contact - wrist_target);
 		leg.tip = leg.contact + Vector2(6.0f - heel * 5.0f, heel * 3.0f);
@@ -536,7 +598,7 @@ void BaboonRig::solve_leg(Leg &leg, float dt) {
 		float l1 = 30.0f, l2 = 29.0f;
 		float ha = heel * 1.1f;
 		Vector2 ankle_target = contact + Vector2(-13.0f * std::cos(ha), -5.0f - 13.0f * std::sin(ha));
-		ankle_target = keep_below(leg.root, ankle_target, 22.0f * (1.0f - sit));
+		ankle_target = lerpv(keep_below(leg.root, ankle_target, 22.0f * (1.0f - sit)), ankle_target, mantle_w);
 		ik(leg.root, ankle_target, l1, l2, -1.0f, leg.joint, leg.wrist);
 		leg.contact = leg.wrist + (contact - ankle_target);
 		leg.tip = leg.contact + Vector2(7.0f * std::cos(ha * 0.6f), 7.0f * std::sin(ha * 0.6f));
@@ -555,6 +617,10 @@ void BaboonRig::update_tail(float dt) {
 	float stream = gait * amp * 0.55f + air * clamp01(vy_n) * 0.6f - air * clamp01(-vy_n) * 0.2f;
 	for (int i = 3; i < TAIL_N; i++) {
 		rest[i] += stream * (i == 3 ? 1.0f : 0.25f);
+	}
+	// keep the drooping part hanging downwards when the body is upright
+	for (int i = 3; i < TAIL_N; i++) {
+		rest[i] += wallk * PI * 0.5f - mantle_w * pitch * 0.8f;
 	}
 	static const float sit_deg[TAIL_N] = { -200, -192, -184, -180, -178, -177, -176, -174, -170, -163, -152, -140, -128 };
 	for (int i = 0; i < TAIL_N; i++) {

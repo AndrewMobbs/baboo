@@ -5,6 +5,7 @@
 namespace godot {
 
 class BaboonRig;
+class Level;
 
 // Player-controlled olive baboon: platformer physics and input.
 // All visuals live in the BaboonRig child, which reads this node's state.
@@ -12,6 +13,12 @@ class Baboon : public CharacterBody2D {
 	GDCLASS(Baboon, CharacterBody2D)
 
 public:
+	enum MoveState {
+		MOVE_NORMAL = 0, // running / jumping
+		MOVE_CLIMB = 1,  // on a vertical climbable face
+		MOVE_MANTLE = 2, // pulling up over a ledge (scripted motion)
+	};
+
 	// --- tuning (pixels, seconds) ---
 	float trot_speed = 320.0f;   // normal pace (baboons trot: diagonal pairs)
 	float gallop_speed = 600.0f; // double-tap + hold a direction
@@ -27,13 +34,21 @@ public:
 	float jump_height = 225.0f;        // from a trot
 	float gallop_jump_height = 200.0f; // lower but (with the speed) much longer
 	float gallop_air_gravity_mult = 0.92f; // slightly floatier arc while galloping
+	float max_fall = 1400.0f;
+	float coyote_time = 0.10f;
+	float jump_buffer = 0.13f;
 	float double_tap_window = 0.25f;
 	// Gallop stamina (0..1). Drain is 0 until the energy bar is added.
 	float gallop_drain = 0.0f;   // per second while galloping
 	float gallop_regen = 0.35f;  // per second otherwise
-	float max_fall = 1400.0f;
-	float coyote_time = 0.10f;
-	float jump_buffer = 0.13f;
+	// climbing
+	float climb_up_speed = 170.0f;
+	float climb_down_speed = 240.0f;
+	float wall_jump_height = 150.0f;
+	float wall_jump_push = 330.0f;
+	float ledge_reach_min = 12.0f;  // ledge top this far above the feet ..
+	float ledge_reach_max = 100.0f; // .. up to this far can be grabbed
+	float climb_hand_height = 100.0f; // hands above the feet while climbing
 
 	// --- state read by the rig ---
 	int facing = 1;         // +1 right, -1 left
@@ -42,12 +57,20 @@ public:
 	float energy = 1.0f;
 	bool skidding = false;
 	bool grounded = true;
+	int move_state = MOVE_NORMAL;
+	int climb_side = 1;      // wall direction while climbing (+1 = wall on the right)
+	// mantle: world corner grabbed, progress 0..1, whether there is a wall face below it
+	Vector2 mantle_corner;
+	float mantle_t = 0.0f;
+	bool mantle_wall = true;
+	int mantle_dir = 1;
 	// Event counters (the rig runs at render rate, so events are latched).
 	int jump_count = 0;
 	int land_count = 0;
 	float last_land_speed = 0.0f;
 	Vector2 respawn_point;
 
+	void set_level(Level *p_level) { level = p_level; }
 	BaboonRig *get_rig() const { return rig; }
 	void respawn();
 
@@ -59,6 +82,7 @@ protected:
 
 private:
 	BaboonRig *rig = nullptr;
+	Level *level = nullptr;
 	float coyote_timer = 0.0f;
 	float buffer_timer = 0.0f;
 	bool jumping = false; // rising from a jump (for variable height)
@@ -68,7 +92,19 @@ private:
 	int held_dir = 0;       // direction currently held (-1, 0, 1)
 	int last_tap_dir = 0;   // direction of the last released tap
 	float since_release = 1.0f;
+	// mantle path
+	Vector2 mantle_start, mantle_end;
+	float mantle_duration = 0.6f;
+	float regrab_block = 0.0f; // after letting go of a wall, don't re-grab at once
+	float climb_face_x = 0.0f;
+
 	void update_gallop_input(float dt);
+	bool try_ledge_grab(Vector2 p, bool allow_solid, bool allow_platform);
+	bool start_mantle(Vector2 corner, bool wall, Vector2 end);
+	bool find_climb_face(Vector2 p, int dir, float &face_x) const;
+	bool body_fits(Vector2 feet) const;
+	void step_mantle(float dt);
+	void step_climb(float dt);
 };
 
 } // namespace godot

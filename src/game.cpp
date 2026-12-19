@@ -54,7 +54,7 @@ void add_pad_axis(const char *action, JoyAxis a, float v) {
 
 void Game::setup_input() {
 	InputMap *im = InputMap::get_singleton();
-	const char *actions[] = { "move_left", "move_right", "jump", "respawn" };
+	const char *actions[] = { "move_left", "move_right", "move_up", "move_down", "jump", "respawn" };
 	for (const char *a : actions) {
 		if (!im->has_action(a)) {
 			im->add_action(a, 0.25f);
@@ -67,11 +67,19 @@ void Game::setup_input() {
 	add_key("jump", KEY_SPACE);
 	add_key("jump", KEY_UP);
 	add_key("jump", KEY_W);
+	add_key("move_up", KEY_UP);
+	add_key("move_up", KEY_W);
+	add_key("move_down", KEY_DOWN);
+	add_key("move_down", KEY_S);
 	add_key("respawn", KEY_R);
 	add_pad_axis("move_left", JOY_AXIS_LEFT_X, -1.0f);
 	add_pad_axis("move_right", JOY_AXIS_LEFT_X, 1.0f);
 	add_pad_button("move_left", JOY_BUTTON_DPAD_LEFT);
 	add_pad_button("move_right", JOY_BUTTON_DPAD_RIGHT);
+	add_pad_axis("move_up", JOY_AXIS_LEFT_Y, -1.0f);
+	add_pad_axis("move_down", JOY_AXIS_LEFT_Y, 1.0f);
+	add_pad_button("move_up", JOY_BUTTON_DPAD_UP);
+	add_pad_button("move_down", JOY_BUTTON_DPAD_DOWN);
 	add_pad_button("jump", JOY_BUTTON_A);
 	add_pad_button("respawn", JOY_BUTTON_BACK);
 }
@@ -96,7 +104,7 @@ void Game::setup_hud() {
 	cl->set_layer(10);
 	add_child(cl);
 	Label *l = memnew(Label);
-	l->set_text(U"←/→ or A/D: trot    double-tap & hold: gallop    Space/W/↑: jump (hold for higher)    R: respawn");
+	l->set_text(U"←/→ or A/D: trot    double-tap & hold: gallop    Space/W/↑: jump (hold for higher)    ↑/↓ on a wall: climb (Space: leap off)    R: respawn");
 	l->set_position(Vector2(24, 18));
 	l->add_theme_color_override("font_color", Color(1, 1, 1, 0.85f));
 	l->add_theme_color_override("font_outline_color", Color(0.1f, 0.07f, 0.03f, 0.8f));
@@ -123,6 +131,9 @@ void Game::_ready() {
 		String a = args[i];
 		if (a == "--demo") {
 			demo = true;
+		} else if (a.begins_with("--demo=")) {
+			demo = true;
+			demo_name = a.substr(7);
 		} else if (a == "--closeup") {
 			closeup = true;
 		} else if (a.begins_with("--start=")) {
@@ -134,6 +145,7 @@ void Game::_ready() {
 	player = memnew(Baboon);
 	player->set_name("Baboon");
 	player->set_position(spawn);
+	player->set_level(level);
 	player->set_z_index(2);
 	add_child(player);
 
@@ -156,7 +168,23 @@ void Game::_ready() {
 
 	setup_hud();
 
-	if (demo) {
+	if (demo && demo_name == "climb") {
+		// trot into the end wall, jump and cling, climb to the top, climb down, leap off
+		demo_steps = {
+			{ 0.3f, "move_right", true },
+			{ 1.9f, "jump", true }, { 2.1f, "jump", false },
+			{ 2.6f, "move_up", true }, { 6.5f, "move_up", false },
+			{ 7.0f, "move_down", true }, { 8.6f, "move_down", false },
+			{ 9.0f, "move_right", false }, { 9.0f, "jump", true }, { 9.3f, "jump", false },
+		};
+	} else if (demo && demo_name == "ledge") {
+		// short hop at a 2-tile step (grab and pull up), then under a one-way platform
+		demo_steps = {
+			{ 0.5f, "move_right", true },
+			{ 1.45f, "jump", true }, { 1.52f, "jump", false },
+			{ 3.2f, "move_right", false },
+		};
+	} else if (demo) {
 		// idle (sits), trot, trot jump, double-tap gallop, gallop jump, skid-turn, gallop again
 		demo_steps = {
 			{ 4.0f, "move_right", true },

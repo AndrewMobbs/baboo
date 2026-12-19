@@ -63,6 +63,31 @@ bool Level::solid(int x, int y) const {
 	return at(x, y) == '#';
 }
 
+bool Level::is_solid_cell(int x, int y) const {
+	if (x < 0 || x >= width) {
+		return y >= 0;
+	}
+	if (y < 0) {
+		return false;
+	}
+	return solid(x, y);
+}
+
+bool Level::is_climbable_face(int x, int y, int side, int min_run) const {
+	auto exposed = [&](int yy) { return is_solid_cell(x, yy) && !is_solid_cell(x + side, yy) && x >= 0 && x < width; };
+	if (!exposed(y)) {
+		return false;
+	}
+	int run = 1;
+	for (int yy = y - 1; yy >= 0 && exposed(yy); yy--) {
+		run++;
+	}
+	for (int yy = y + 1; yy < height && exposed(yy); yy++) {
+		run++;
+	}
+	return run >= min_run;
+}
+
 float Level::forest_weight(float world_x) const {
 	float b = forest_col * (float)TILE;
 	return smooth01((world_x - (b - 900.0f)) / 1800.0f);

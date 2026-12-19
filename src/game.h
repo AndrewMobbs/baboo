@@ -12,7 +12,7 @@ class FollowCamera;
 class Level;
 
 // Root node: sets up input, builds the level, spawns the player and camera.
-// Command-line (after `--`): --demo  runs a scripted input sequence (for capture)
+// Command-line (after `--`): --demo[=climb|ledge]  runs a scripted input sequence (for capture)
 //                            --start=<tile column>  spawn somewhere else
 class Game : public Node2D {
 	GDCLASS(Game, Node2D)
@@ -35,6 +35,7 @@ private:
 	FollowCamera *camera = nullptr;
 	Ref<ShaderMaterial> sky_mat;
 	bool demo = false;
+	String demo_name;
 	bool closeup = false;
 	float demo_t = 0.0f;
 	size_t demo_i = 0;

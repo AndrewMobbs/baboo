@@ -73,6 +73,14 @@ private:
 	float sit = 0.0f;
 	float skid = 0.0f;
 	float idle_time = 0.0f;
+	// climbing: wallk blends the whole rig into a frame rotated onto the wall
+	// (the wall becomes the "ground" the gait runs along)
+	float wallk = 0.0f;
+	int wall_side = 1;
+	// ledge pull-up: pose anchored to the grabbed corner in world space
+	float mantle_w = 0.0f;
+	float mk_up = 0.0f, mk_fwd = 0.0f; // progress up beside the edge, then over it
+	Transform2D mantle_inv;            // world -> rig-local this frame
 	float lean = 0.0f;
 	Vector2 prev_vel;
 	Vector2 accel_s;     // smoothed local acceleration

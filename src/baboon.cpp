@@ -1,5 +1,6 @@
 #include "baboon.h"
 #include "baboon_rig.h"
+#include "level.h"
 
 #include <godot_cpp/classes/collision_shape2d.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -10,6 +11,15 @@
 #include <cmath>
 
 using namespace godot;
+
+static constexpr float HALF_W = 46.0f; // half the collision box width
+static constexpr float BODY_H = 80.0f;
+static constexpr float T = (float)Level::TILE;
+
+static float smooth01f(float x) {
+	x = Math::clamp(x, 0.0f, 1.0f);
+	return x * x * (3.0f - 2.0f * x);
+}
 
 static float approach(float v, float target, float step) {
 	if (v < target) {
@@ -44,6 +54,7 @@ void Baboon::_ready() {
 }
 
 void Baboon::respawn() {
+	move_state = MOVE_NORMAL;
 	set_position(respawn_point);
 	set_velocity(Vector2());
 	reset_physics_interpolation();
@@ -73,6 +84,210 @@ void Baboon::update_gallop_input(float dt) {
 								   : Math::min(1.0f, energy + (galloping ? 0.0f : gallop_regen * dt));
 }
 
+// ------------------------------------------------------------------ climbing
+
+// Would the collision box, standing with its feet at `feet`, overlap solid ground?
+bool Baboon::body_fits(Vector2 feet) const {
+	if (!level) {
+		return false;
+	}
+	int x0 = Level::cell_of(feet.x - HALF_W + 1.0f), x1 = Level::cell_of(feet.x + HALF_W - 1.0f);
+	int y0 = Level::cell_of(feet.y - BODY_H + 1.0f), y1 = Level::cell_of(feet.y - 1.0f);
+	for (int y = y0; y <= y1; y++) {
+		for (int x = x0; x <= x1; x++) {
+			if (level->is_solid_cell(x, y)) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// Look for a ledge within reach of the hands, in the facing direction.
+bool Baboon::try_ledge_grab(Vector2 p, bool allow_solid, bool allow_platform) {
+	if (!level) {
+		return false;
+	}
+	const int f = facing;
+	const int r0 = Level::cell_of(p.y - ledge_reach_max), r1 = Level::cell_of(p.y - ledge_reach_min);
+	if (allow_solid) {
+		// a solid step face right in front of the body, with open space on top
+		const int col = Level::cell_of(p.x + f * (HALF_W + 8.0f));
+		for (int r = r0; r <= r1 + 1; r++) {
+			float top = r * T;
+			float d = p.y - top;
+			if (d < ledge_reach_min || d > ledge_reach_max) {
+				continue;
+			}
+			if (!level->is_solid_cell(col, r) || level->is_solid_cell(col, r - 1) || level->is_solid_cell(col - f, r)) {
+				continue;
+			}
+			float corner_x = f > 0 ? col * T : (col + 1) * T;
+			float gap = (corner_x - (p.x + f * HALF_W)) * f;
+			if (gap < -4.0f || gap > 14.0f) {
+				continue;
+			}
+			Vector2 end(corner_x + f * (HALF_W + 6.0f), top - 0.5f);
+			if (body_fits(end)) {
+				return start_mantle(Vector2(corner_x, top), true, end);
+			}
+		}
+	}
+	if (allow_platform) {
+		// a one-way platform overhead that the jump didn't quite clear
+		const float hand_x = p.x + f * 30.0f;
+		const int col = Level::cell_of(hand_x);
+		for (int r = r0; r <= r1 + 1; r++) {
+			float top = r * T;
+			float d = p.y - top;
+			if (d < ledge_reach_min || d > ledge_reach_max || !level->is_platform_cell(col, r)) {
+				continue;
+			}
+			Vector2 end(hand_x + f * 12.0f, top - 0.5f);
+			if (body_fits(end) && level->is_platform_cell(Level::cell_of(end.x), r)) {
+				return start_mantle(Vector2(hand_x, top), false, end);
+			}
+		}
+	}
+	return false;
+}
+
+bool Baboon::start_mantle(Vector2 corner, bool wall, Vector2 end) {
+	Vector2 p = get_position();
+	move_state = MOVE_MANTLE;
+	mantle_corner = corner;
+	mantle_wall = wall;
+	mantle_dir = facing;
+	mantle_t = 0.0f;
+	mantle_start = wall ? Vector2(corner.x - facing * (HALF_W + 1.0f), p.y) : p;
+	mantle_end = end;
+	float depth = Math::clamp((mantle_start.y - corner.y) / ledge_reach_max, 0.0f, 1.0f);
+	mantle_duration = 0.42f + 0.28f * depth;
+	set_velocity(Vector2());
+	galloping = false;
+	jumping = false;
+	gallop_jump = false;
+	return true;
+}
+
+void Baboon::step_mantle(float dt) {
+	mantle_t = Math::min(1.0f, mantle_t + dt / mantle_duration);
+	const float u = mantle_t;
+	const float RISE = 0.62f; // first rise beside the edge, then over it
+	Vector2 pos;
+	if (u < RISE) {
+		float k = u / RISE;
+		// a little sag as the arms take the weight, then the pull
+		float sag = 5.0f * std::sin((float)Math::PI * Math::min(k / 0.3f, 1.0f)) * (1.0f - k);
+		float e = smooth01f(k);
+		e = e * e * (3.0f - 2.0f * e) * 0.5f + e * 0.5f; // slow start, strong finish
+		pos = Vector2(mantle_start.x, Math::lerp(mantle_start.y, mantle_end.y, e) + sag);
+	} else {
+		float k = (u - RISE) / (1.0f - RISE);
+		pos = Vector2(Math::lerp(mantle_start.x, mantle_end.x, smooth01f(k)), mantle_end.y);
+	}
+	set_position(pos);
+	set_velocity(Vector2());
+	if (u >= 1.0f) {
+		move_state = MOVE_NORMAL;
+		grounded = true; // no landing squash: he stepped up
+		coyote_timer = coyote_time;
+		if (move_input * facing > 0.0f) {
+			set_velocity(Vector2(facing * trot_speed * 0.45f, 0.0f));
+		}
+	}
+}
+
+bool Baboon::find_climb_face(Vector2 p, int dir, float &face_x) const {
+	if (!level) {
+		return false;
+	}
+	const int col = Level::cell_of(p.x + dir * (HALF_W + 6.0f));
+	const int row = Level::cell_of(p.y - BODY_H * 0.5f);
+	if (!level->is_climbable_face(col, row, -dir)) {
+		return false;
+	}
+	face_x = dir > 0 ? col * T : (col + 1) * T;
+	float gap = (face_x - (p.x + dir * HALF_W)) * dir;
+	return gap > -2.0f && gap < 10.0f;
+}
+
+void Baboon::step_climb(float dt) {
+	(void)dt;
+	Input *in = Input::get_singleton();
+	const int f = climb_side;
+	const bool up = in->is_action_pressed("move_up");
+	const bool down = in->is_action_pressed("move_down");
+
+	// jump away from the wall (Space / pad A; Up/W only climbs)
+	if (in->is_action_just_pressed("jump") && !up) {
+		move_state = MOVE_NORMAL;
+		facing = -f;
+		set_velocity(Vector2(-f * wall_jump_push, -std::sqrt(2.0f * gravity * wall_jump_height)));
+		jumping = true;
+		jump_count++;
+		regrab_block = 0.3f;
+		grounded = false;
+		return;
+	}
+	// push away to let go
+	if (move_input * f < -0.5f) {
+		move_state = MOVE_NORMAL;
+		facing = -f;
+		set_velocity(Vector2(-f * 90.0f, 0.0f));
+		regrab_block = 0.3f;
+		grounded = false;
+		return;
+	}
+
+	Vector2 p = get_position();
+	const int col = Level::cell_of(climb_face_x + f * 1.0f);
+	float vy = 0.0f;
+	if (up && !down) {
+		vy = -climb_up_speed;
+	} else if (down && !up) {
+		vy = climb_down_speed;
+	}
+
+	// top of the face: pull up over it if there is room, otherwise stop
+	const float hand_y = p.y - climb_hand_height;
+	if (vy < 0.0f && !level->is_solid_cell(col, Level::cell_of(hand_y - 2.0f))) {
+		int r = Level::cell_of(hand_y - 2.0f);
+		while (r < Level::cell_of(p.y) && !level->is_solid_cell(col, r)) {
+			r++;
+		}
+		Vector2 corner(climb_face_x, r * T);
+		Vector2 end(climb_face_x + f * (HALF_W + 6.0f), corner.y - 0.5f);
+		if (body_fits(end)) {
+			start_mantle(corner, true, end);
+			return;
+		}
+		if (hand_y < corner.y) {
+			vy = 0.0f; // hands at the top: can't go higher
+		}
+	}
+	// bottom of the face: drop off if there's no wall left under the body
+	if (vy > 0.0f && !level->is_solid_cell(col, Level::cell_of(p.y - 20.0f))) {
+		move_state = MOVE_NORMAL;
+		regrab_block = 0.3f;
+		set_velocity(Vector2(0.0f, 60.0f));
+		grounded = false;
+		return;
+	}
+
+	set_velocity(Vector2(0.0f, vy));
+	move_and_slide();
+	p = get_position();
+	p.x = climb_face_x - f * (HALF_W + 0.6f);
+	set_position(p);
+	grounded = true;
+	if (down && is_on_floor()) {
+		move_state = MOVE_NORMAL; // climbed down to the ground
+	}
+}
+
+// ------------------------------------------------------------------ physics
+
 void Baboon::_physics_process(double p_delta) {
 	if (Engine::get_singleton()->is_editor_hint()) {
 		return;
@@ -85,6 +300,16 @@ void Baboon::_physics_process(double p_delta) {
 		move_input = 0.0f;
 	}
 	update_gallop_input(dt);
+	regrab_block = Math::max(0.0f, regrab_block - dt);
+
+	if (move_state == MOVE_MANTLE) {
+		step_mantle(dt);
+		return;
+	}
+	if (move_state == MOVE_CLIMB) {
+		step_climb(dt);
+		return;
+	}
 
 	Vector2 v = get_velocity();
 	const bool on_floor = is_on_floor();
@@ -117,6 +342,20 @@ void Baboon::_physics_process(double p_delta) {
 		int want = move_input > 0 ? 1 : -1;
 		if (on_floor ? (Math::sign(v.x) != -want || Math::abs(v.x) < 160.0f) : true) {
 			facing = want;
+		}
+	}
+
+	// --- climb from the ground: walk into a climbable face and press up ---
+	if (on_floor && in->is_action_just_pressed("move_up") && move_input * facing > 0.3f) {
+		float fx;
+		if (find_climb_face(get_position(), facing, fx)) {
+			move_state = MOVE_CLIMB;
+			climb_side = facing;
+			climb_face_x = fx;
+			set_velocity(Vector2());
+			galloping = false;
+			buffer_timer = 0.0f;
+			return;
 		}
 	}
 
@@ -166,4 +405,23 @@ void Baboon::_physics_process(double p_delta) {
 		gallop_jump = false;
 	}
 	grounded = now_floor;
+
+	// --- airborne: grab a ledge within reach, or cling to a climbable face ---
+	if (!now_floor && regrab_block <= 0.0f && level) {
+		const Vector2 p = get_position();
+		const bool toward = move_input * facing > 0.3f;
+		if (v.y > -250.0f && try_ledge_grab(p, toward, toward || in->is_action_pressed("jump"))) {
+			return;
+		}
+		float fx;
+		if (toward && find_climb_face(p, facing, fx)) {
+			move_state = MOVE_CLIMB;
+			climb_side = facing;
+			climb_face_x = fx;
+			set_velocity(Vector2());
+			galloping = false;
+			jumping = false;
+			gallop_jump = false;
+		}
+	}
 }

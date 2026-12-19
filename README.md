@@ -11,7 +11,7 @@ tools/run.sh         # build the extension and play
 tools/run.sh --editor
 ```
 
-Controls: ←/→ or A/D trot · double-tap and hold a direction to gallop · Space/W/↑ jump (hold for higher) · R respawn. Gamepad: left stick / D-pad (double-tap to gallop), A jump.
+Controls: ←/→ or A/D trot · double-tap and hold a direction to gallop · Space/W/↑ jump (hold for higher) · jump into a ledge to grab it and pull up · jump into a tall wall (or walk into it and press ↑) to climb: ↑/↓ or W/S climb, Space leaps off, pushing away lets go · R respawn. Gamepad: left stick / D-pad (double-tap to gallop, up/down to climb), A jump.
 
 ## Layout
 
@@ -25,7 +25,7 @@ Controls: ←/→ or A/D trot · double-tap and hold a direction to gallop · Sp
 
 The baboon has no sprite sheets: it is drawn and animated procedurally every frame (distance-driven gait that blends a diagonal-pair trot into a bounding gallop, IK limbs, spring-simulated tail/head, squash & stretch, idle sitting, blinking).
 
-Game args after `--`: `--demo` (scripted input), `--closeup` (zoomed camera), `--start=<column>`.
+Game args after `--`: `--demo` (scripted input: trot, gallop, jumps), `--demo=climb` (use with `--start=222`: climb the end wall), `--demo=ledge` (use with `--start=38` for a step, `--start=86` for a one-way platform), `--closeup` (zoomed camera), `--start=<column>`.
 
 ## Builds
 

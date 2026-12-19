@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/random_number_generator.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
+#include <godot_cpp/core/math.hpp>
 
 #include <string>
 #include <vector>
@@ -27,6 +28,17 @@ public:
 	int get_height_px() const { return height * TILE; }
 	// 0 = savannah, 1 = forest, smooth across the transition
 	float forest_weight(float world_x) const;
+
+	// --- cell queries for movement (cell coordinates) ---
+	// Solid ground; cells left/right of the map count as solid (the level's
+	// walls continue forever), cells above it are open.
+	bool is_solid_cell(int x, int y) const;
+	bool is_platform_cell(int x, int y) const { return at(x, y) == '='; }
+	// A climbable face: the side of a solid cell facing `side` (-1 = its left
+	// face, +1 = its right face) is exposed, and is part of an exposed run at
+	// least `min_run` cells tall (so low steps are not walls).
+	bool is_climbable_face(int x, int y, int side, int min_run = 4) const;
+	static int cell_of(float px) { return (int)Math::floor(px / TILE); }
 
 protected:
 	static void _bind_methods() {}
