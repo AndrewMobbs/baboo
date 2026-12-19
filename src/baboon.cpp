@@ -103,6 +103,42 @@ bool Baboon::body_fits(Vector2 feet) const {
 	return true;
 }
 
+// Is there ground (solid, or a one-way platform's top) right under x?
+bool Baboon::ground_under(float x, float feet_y) const {
+	const int col = Level::cell_of(x), row = Level::cell_of(feet_y + 2.0f);
+	if (level->is_solid_cell(col, row)) {
+		return true;
+	}
+	if (level->is_platform_cell(col, row)) {
+		// platform collision is inset a little at its ends
+		bool left_end = !level->is_platform_cell(col - 1, row), right_end = !level->is_platform_cell(col + 1, row);
+		float lx = x - col * T;
+		return !((left_end && lx < 4.0f) || (right_end && lx > T - 4.0f));
+	}
+	return false;
+}
+
+// Smallest horizontal shift that puts both fore and hind paws on the ground.
+bool Baboon::find_balance_shift(Vector2 p, float &shift) const {
+	auto ok = [&](float x) {
+		return ground_under(x + facing * fore_paw_x, p.y) && ground_under(x + facing * hind_paw_x, p.y);
+	};
+	if (ok(p.x)) {
+		return false;
+	}
+	for (int k = 1; k <= 40; k++) {
+		for (int s = -1; s <= 1; s += 2) {
+			float d = s * k * 3.0f;
+			// the whole path must stay on the ground under the body centre
+			if (ok(p.x + d) && ground_under(p.x + d * 0.5f, p.y)) {
+				shift = d;
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 // Look for a ledge within reach of the hands, in the facing direction.
 bool Baboon::try_ledge_grab(Vector2 p, bool allow_solid, bool allow_platform) {
 	if (!level) {
@@ -314,12 +350,37 @@ void Baboon::_physics_process(double p_delta) {
 	Vector2 v = get_velocity();
 	const bool on_floor = is_on_floor();
 
+	// --- balance: stopped with paws over the edge? shuffle onto the ground ---
+	if (on_floor && move_input == 0.0f && level) {
+		if (!balancing && Math::abs(v.x) < 30.0f) {
+			float shift;
+			if (find_balance_shift(get_position(), shift)) {
+				balancing = true;
+				balance_target_x = get_position().x + shift;
+			}
+		}
+	} else {
+		balancing = false;
+	}
+	if (balancing) {
+		float dx = balance_target_x - get_position().x;
+		if (Math::abs(dx) < 1.5f) {
+			balancing = false;
+			v.x = 0.0f;
+		} else {
+			float spd = Math::clamp(Math::abs(dx) * 5.0f, 40.0f, balance_speed);
+			v.x = approach(v.x, Math::sign(dx) * spd, ground_accel * dt);
+		}
+	}
+
 	// --- horizontal ---
 	float max_speed = galloping ? gallop_speed : trot_speed;
 	float target = move_input * max_speed;
 	float accel = galloping ? gallop_accel : ground_accel;
 	skidding = false;
-	if (on_floor) {
+	if (balancing) {
+		// velocity set above
+	} else if (on_floor) {
 		if (move_input != 0.0f && Math::sign(move_input) != Math::sign(v.x) && Math::abs(v.x) > 40.0f) {
 			v.x = approach(v.x, target, turn_decel * dt);
 			skidding = Math::abs(v.x) > 160.0f;

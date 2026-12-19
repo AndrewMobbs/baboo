@@ -177,6 +177,11 @@ void Game::_ready() {
 			{ 7.0f, "move_down", true }, { 8.6f, "move_down", false },
 			{ 9.0f, "move_right", false }, { 9.0f, "jump", true }, { 9.3f, "jump", false },
 		};
+	} else if (demo && demo_name == "edge") {
+		// trot to the drop at the end of a block and stop overhanging it (use --start=53)
+		demo_steps = {
+			{ 0.5f, "move_right", true }, { 1.27f, "move_right", false },
+		};
 	} else if (demo && demo_name == "ledge") {
 		// short hop at a 2-tile step (grab and pull up), then under a one-way platform
 		demo_steps = {

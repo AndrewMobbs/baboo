@@ -358,7 +358,7 @@ void BaboonRig::update_pose(float dt) {
 	if (climbing) {
 		phase = fract(phase + lvel.x * dt / stride_cur); // climbing down runs the cycle backwards
 	} else if (ground) {
-		phase = fract(phase + speed * dt / stride_cur);
+		phase = fract(phase + lvel.x * dt / stride_cur); // stepping backwards runs the cycle backwards
 	}
 	const float P = phase * TAU;
 	const float tr = amp * (1.0f - gait); // trot weight

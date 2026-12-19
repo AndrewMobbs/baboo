@@ -25,7 +25,7 @@ Controls: ←/→ or A/D trot · double-tap and hold a direction to gallop · Sp
 
 The baboon has no sprite sheets: it is drawn and animated procedurally every frame (distance-driven gait that blends a diagonal-pair trot into a bounding gallop, IK limbs, spring-simulated tail/head, squash & stretch, idle sitting, blinking).
 
-Game args after `--`: `--demo` (scripted input: trot, gallop, jumps), `--demo=climb` (use with `--start=222`: climb the end wall), `--demo=ledge` (use with `--start=38` for a step, `--start=86` for a one-way platform), `--closeup` (zoomed camera), `--start=<column>`.
+Game args after `--`: `--demo` (scripted input: trot, gallop, jumps), `--demo=climb` (use with `--start=222`: climb the end wall), `--demo=ledge` (use with `--start=38` for a step, `--start=86` for a one-way platform), `--demo=edge` (use with `--start=53`: stop overhanging a drop), `--closeup` (zoomed camera), `--start=<column>`.
 
 ## Builds
 

@@ -49,6 +49,10 @@ public:
 	float ledge_reach_min = 12.0f;  // ledge top this far above the feet ..
 	float ledge_reach_max = 100.0f; // .. up to this far can be grabbed
 	float climb_hand_height = 100.0f; // hands above the feet while climbing
+	// balance: paws (relative to the body centre, along facing) that must be on ground when stopped
+	float fore_paw_x = 40.0f;
+	float hind_paw_x = -32.0f;
+	float balance_speed = 130.0f;
 
 	// --- state read by the rig ---
 	int facing = 1;         // +1 right, -1 left
@@ -56,6 +60,7 @@ public:
 	bool galloping = false;  // gallop engaged (double-tap, held)
 	float energy = 1.0f;
 	bool skidding = false;
+	bool balancing = false;  // shuffling back from an edge to stand on all fours
 	bool grounded = true;
 	int move_state = MOVE_NORMAL;
 	int climb_side = 1;      // wall direction while climbing (+1 = wall on the right)
@@ -97,12 +102,15 @@ private:
 	float mantle_duration = 0.6f;
 	float regrab_block = 0.0f; // after letting go of a wall, don't re-grab at once
 	float climb_face_x = 0.0f;
+	float balance_target_x = 0.0f;
 
 	void update_gallop_input(float dt);
 	bool try_ledge_grab(Vector2 p, bool allow_solid, bool allow_platform);
 	bool start_mantle(Vector2 corner, bool wall, Vector2 end);
 	bool find_climb_face(Vector2 p, int dir, float &face_x) const;
 	bool body_fits(Vector2 feet) const;
+	bool ground_under(float x, float feet_y) const;
+	bool find_balance_shift(Vector2 p, float &shift) const;
 	void step_mantle(float dt);
 	void step_climb(float dt);
 };
