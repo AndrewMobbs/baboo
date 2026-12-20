@@ -26,6 +26,8 @@ public:
 	bool load(const String &p_path);
 
 	Vector2 get_spawn() const { return spawn; }
+	// 'L' markers: where lions start (feet position)
+	const std::vector<Vector2> &get_lion_spawns() const { return lion_spawns; }
 	int get_width_px() const { return width * TILE; }
 	int get_height_px() const { return height * TILE; }
 	// 0 = savannah, 1 = forest, smooth across the transition
@@ -62,6 +64,7 @@ private:
 	int forest_col = 1 << 30;
 	std::vector<std::string> rows;
 	Vector2 spawn;
+	std::vector<Vector2> lion_spawns;
 	Ref<RandomNumberGenerator> rng;
 	Ref<Shader> haze_shader;
 

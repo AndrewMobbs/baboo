@@ -57,6 +57,10 @@ private:
 	float yawn_t = 10.0f;   // time since the yawn started
 	float yawn = 0.0f;      // 0 .. 1 yawn envelope
 	float lean = 0.0f;
+	float crouch = 0.0f;    // stalking: low body, head low and level
+	float snarl = 0.0f;     // lips back, ears flat
+	float pant = 0.0f;      // tired: mouth open, flanks heaving
+	float look_up = 0.0f;   // 0..1 head raised toward prey above (in a tree)
 	float idle_time = 0.0f;
 	Vector2 prev_vel;
 	Vector2 accel_s;

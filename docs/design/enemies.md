@@ -9,8 +9,11 @@ to it differs: run, climb, stand your ground, or watch carefully.
 
 - The baboon has a health bar. Each successful attack takes a chunk off it.
 - Injury is not shown on the baboon: health is HUD-only.
-- What happens at zero health (respawn point, lost fruit, ...) is still to
-  be decided.
+- What happens at zero health (lost fruit, ...) is still to be decided. For
+  now the baboon goes back to the level start at full health (not to the last
+  ground it stood on, which is where the attacker is).
+- A hit knocks the baboon away (off a wall or trunk too) with ~0.35 s of
+  ignored input, then 1.2 s of immunity.
 
 ## Speed and stamina
 
@@ -94,8 +97,32 @@ at a time along the level's savannah-to-forest structure:
 - Long, straight nose bridge into a square muzzle; hooded amber eyes with the
   pale patch beneath and the dark tear line.
 - Poses: stand, sphinx lie-down, yawn (canines shown; this doubles as the
-  "giving up" tell), leap, skid, turnaround.
+  "giving up" tell), leap, skid, turnaround; hunting adds a stalking crouch
+  (belly low, head low and level, shoulder blades up), a snarl (jaw part
+  open, ears flat, brow down), panting, and the head raised to watch prey in
+  a tree.
 
+**Behaviour** (`src/lion.cpp`, placed with `L` in the level map):
+
+- Keeps to a home range: the ground either side of its start up to a pit or
+  a wall it can't hop (it leaps one- and two-tile steps). Crossing a pit gets
+  you out of its range; in level 1 the range runs between the two pits, with
+  the jackalberry inside it.
+- Rests (pacing) until the baboon is within ~820 px and reachable, stops and
+  stares (~0.7 s), then stalks low and slow; within ~520 px, or if the baboon
+  gallops away, it charges at full speed.
+- Charging drains stamina over ~3.6 s (each pounce costs more); then it pants
+  and only walks for ~3.5 s.
+- Pounces from ~240 px when running (a short spring when close). The claws
+  reach from under the chest to just past the nose, up to ~1.5 m above its
+  feet: a 0.3 hit with knockback. Jumping over a pounce works. After each
+  strike or miss it stands and snarls for ~1.1 s: the window to get away.
+- Out of reach (more than ~150 px up, or outside its range): it walks under
+  the baboon and watches (~3.5 s), paces below (~3 s), lies down still
+  watching, yawns, and after 10 s walks home and ignores the baboon for ~22 s.
+  Coming down while it waits brings it straight back.
+- Climbing takes about a second to get out of reach, so a baboon that
+  starts up the trunk only when the charge starts can still be caught.
 ### Leopard
 
 - The olive baboon's main real predator.
@@ -153,5 +180,6 @@ at a time along the level's savannah-to-forest structure:
 1. Health bar (HUD reference).
 2. Lion: creature design and procedural animation, then the "get to a tree"
    behaviour. This proves out the caught / health rules and the telegraphing.
+   (Done: first pass, tuning values above.)
 3. Fierce display action, then the cheetah (the pure timing test).
 4. Leopard, python, crocodile (with water).

@@ -124,6 +124,8 @@ bool Level::load(const String &p_path) {
 		for (int x = 0; x < width; x++) {
 			if (at(x, y) == 'P') {
 				spawn = Vector2((x + 0.5f) * TILE, (y + 1) * TILE);
+			} else if (at(x, y) == 'L') {
+				lion_spawns.push_back(Vector2((x + 0.5f) * TILE, (y + 1) * TILE - 1.0f));
 			}
 		}
 	}

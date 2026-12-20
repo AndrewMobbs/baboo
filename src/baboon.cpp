@@ -42,6 +42,9 @@ void Baboon::_ready() {
 	col->set_position(Vector2(0, -40));
 	add_child(col);
 
+	// Own layer (8): the level is layer 1, and other bodies (the lion) collide
+	// with the level only, so they pass through the baboon rather than stand on it.
+	set_collision_layer(8);
 	set_floor_snap_length(14.0f);
 	set_safe_margin(0.5f);
 
@@ -59,6 +62,23 @@ void Baboon::respawn() {
 	set_position(respawn_point);
 	set_velocity(Vector2());
 	reset_physics_interpolation();
+	stun_timer = 0.0f;
+	respawn_count++;
+}
+
+void Baboon::knockback(Vector2 v, float stun) {
+	if (move_state != MOVE_NORMAL) {
+		move_state = MOVE_NORMAL;
+		climb_on_trunk = false;
+		regrab_block = Math::max(regrab_block, stun + 0.1f);
+	}
+	galloping = false;
+	balancing = false;
+	jumping = false;
+	buffer_timer = 0.0f;
+	coyote_timer = 0.0f;
+	set_velocity(v);
+	stun_timer = Math::max(stun_timer, stun);
 }
 
 bool Baboon::hurt(float amount) {
@@ -70,6 +90,10 @@ bool Baboon::hurt(float amount) {
 	hurt_count++;
 	if (health <= 1e-4f) { // repeated fractional hits leave float dust
 		health = 0.0f;
+		// back to the level start: the last ground is where the attacker is
+		if (level) {
+			respawn_point = level->get_spawn();
+		}
 		respawn();
 		health = 1.0f;
 	}
@@ -464,6 +488,12 @@ void Baboon::_physics_process(double p_delta) {
 	update_gallop_input(dt);
 	regrab_block = Math::max(0.0f, regrab_block - dt);
 	hurt_timer = Math::max(0.0f, hurt_timer - dt);
+	const bool stunned = stun_timer > 0.0f;
+	stun_timer = Math::max(0.0f, stun_timer - dt);
+	if (stunned) {
+		move_input = 0.0f;
+		galloping = false;
+	}
 
 	if (move_state == MOVE_MANTLE) {
 		step_mantle(dt);
@@ -540,7 +570,7 @@ void Baboon::_physics_process(double p_delta) {
 	}
 
 	// --- trees: press up beside a trunk (or down, standing on a bough or the fork) ---
-	if (on_floor && (in->is_action_just_pressed("move_up") || in->is_action_just_pressed("move_down"))) {
+	if (on_floor && !stunned && (in->is_action_just_pressed("move_up") || in->is_action_just_pressed("move_down"))) {
 		Vector2 p = get_position();
 		bool on_tree = level && level->tree_platform_at(p.x, p.y, 4.0f);
 		bool want = in->is_action_just_pressed("move_up") ? !on_tree : on_tree;
@@ -553,7 +583,7 @@ void Baboon::_physics_process(double p_delta) {
 	}
 
 	// --- climb from the ground: walk into a climbable face and press up ---
-	if (on_floor && in->is_action_just_pressed("move_up") && move_input * facing > 0.3f) {
+	if (on_floor && !stunned && in->is_action_just_pressed("move_up") && move_input * facing > 0.3f) {
 		float fx;
 		if (find_climb_face(get_position(), facing, fx)) {
 			climb_on_trunk = false;
@@ -569,7 +599,7 @@ void Baboon::_physics_process(double p_delta) {
 
 	// --- jump timers ---
 	coyote_timer = on_floor ? coyote_time : Math::max(0.0f, coyote_timer - dt);
-	buffer_timer = in->is_action_just_pressed("jump") ? jump_buffer : Math::max(0.0f, buffer_timer - dt);
+	buffer_timer = (in->is_action_just_pressed("jump") && !stunned) ? jump_buffer : Math::max(0.0f, buffer_timer - dt);
 
 	if (buffer_timer > 0.0f && coyote_timer > 0.0f) {
 		// A galloping jump is lower; its length comes from the extra speed.

@@ -67,6 +67,8 @@ public:
 	float health = 1.0f;
 	float hurt_timer = 0.0f; // > 0 while immune after a hit
 	int hurt_count = 0;      // latched event counter, like jump_count
+	float stun_timer = 0.0f; // > 0 while knocked back: input ignored
+	int respawn_count = 0;   // so pursuers can tell the baboon was reset
 	bool skidding = false;
 	bool balancing = false;  // shuffling back from an edge to stand on all fours
 	bool grounded = true;
@@ -90,6 +92,8 @@ public:
 	// At zero health the baboon respawns at full health (placeholder until the
 	// design settles what zero health costs).
 	bool hurt(float amount);
+	// Throw the baboon (off a wall or trunk too) and ignore input briefly.
+	void knockback(Vector2 v, float stun = 0.35f);
 
 	void _ready() override;
 	void _physics_process(double p_delta) override;

@@ -20,7 +20,9 @@ class Lion;
 //                            --hurt-test  take a hit every 2 s (to check the health HUD)
 //                            --lion[=<tile column>]  a lion running its showcase loop (every gait and pose)
 //                            --lion-pace[=<tile column>]  a lion pacing back and forth (no interaction)
-//                            --watch=lion  centre the camera on the lion
+//                            --watch=lion  centre the camera on the (first) lion
+//                            --no-lions  leave out the level's hunting lions
+//                            Without --lion/--lion-pace, lions start at the level's 'L' markers and hunt.
 class Game : public Node2D {
 	GDCLASS(Game, Node2D)
 
@@ -42,7 +44,7 @@ private:
 	FollowCamera *camera = nullptr;
 	FruitSet *fruit_set = nullptr;
 	Hud *hud = nullptr;
-	Lion *lion = nullptr;
+	std::vector<Lion *> lions;
 	Ref<ShaderMaterial> sky_mat;
 	bool demo = false;
 	String demo_name;
@@ -50,6 +52,7 @@ private:
 	float zoom = 0.0f;
 	bool hurt_test = false;
 	float hurt_test_t = 0.0f;
+	int seen_respawns = 0;
 	float demo_t = 0.0f;
 	size_t demo_i = 0;
 	std::vector<DemoStep> demo_steps;

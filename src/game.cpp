@@ -136,6 +136,8 @@ void Game::_ready() {
 	int lion_col = -1;
 	bool watch_lion = false;
 	bool lion_pace = false;
+	bool no_lions = false;
+	bool lion_log = false;
 	auto ground_at = [&](int col) {
 		int row = 0; // the first ground in that column
 		while (row < level->get_height_px() / Level::TILE && !level->is_solid_cell(col, row)) {
@@ -161,6 +163,10 @@ void Game::_ready() {
 		} else if (a.begins_with("--lion-pace=")) {
 			lion_col = a.substr(12).to_int();
 			lion_pace = true;
+		} else if (a == "--lion-log") {
+			lion_log = true;
+		} else if (a == "--no-lions") {
+			no_lions = true;
 		} else if (a == "--watch=lion") {
 			watch_lion = true;
 		} else if (a == "--hurt-test") {
@@ -204,19 +210,31 @@ void Game::_ready() {
 		camera->set_limit(SIDE_BOTTOM, 100000);
 	}
 
-	if (lion_col >= 0) {
-		lion = memnew(Lion);
+	auto add_lion = [&](Vector2 at) {
+		Lion *lion = memnew(Lion);
 		lion->set_name("Lion");
-		lion->set_position(ground_at(lion_col > 0 ? lion_col : Level::cell_of(spawn.x) + (lion_pace ? 12 : 3)));
+		lion->set_position(at);
 		lion->set_level(level);
 		lion->set_z_index(1);
-		lion->showcase = !lion_pace;
-		lion->pacing = lion_pace;
 		lion->has_look = true;
 		add_child(lion);
-		if (watch_lion) {
-			camera->watch = lion;
+		lions.push_back(lion);
+		return lion;
+	};
+	if (lion_col >= 0) {
+		// a single demonstration lion: showcase loop or pacing, ignoring the baboon
+		Lion *lion = add_lion(ground_at(lion_col > 0 ? lion_col : Level::cell_of(spawn.x) + (lion_pace ? 12 : 3)));
+		lion->showcase = !lion_pace;
+		lion->pacing = lion_pace;
+	} else if (!no_lions) {
+		for (const Vector2 &p : level->get_lion_spawns()) {
+			Lion *lion = add_lion(p);
+			lion->set_target(player);
+			lion->log_ai = lion_log;
 		}
+	}
+	if (watch_lion && !lions.empty()) {
+		camera->watch = lions[0];
 	}
 
 	fruit_set = memnew(FruitSet);
@@ -267,6 +285,19 @@ void Game::_ready() {
 			{ 8.8f, "jump", true }, { 9.2f, "jump", false },
 			{ 10.2f, "jump", true }, { 10.6f, "jump", false },
 		};
+	} else if (demo && demo_name == "lion") {
+		// walk into the lion's range and stand (use --start=62)
+		demo_steps = {
+			{ 0.3f, "move_right", true }, { 3.0f, "move_right", false },
+		};
+	} else if (demo && demo_name == "lion-tree") {
+		// wait by the jackalberry until the lion is close, then climb out of reach
+		// and wait it out (use --start=62)
+		demo_steps = {
+			{ 0.5f, "move_right", true }, { 3.9f, "move_right", false },
+			{ 9.4f, "move_up", true }, { 9.4f, "jump", true }, { 9.5f, "jump", false },
+			{ 12.5f, "move_up", false },
+		};
 	} else if (demo && demo_name == "edge") {
 		// trot to the drop at the end of a block and stop overhanging it (use --start=53)
 		demo_steps = {
@@ -310,7 +341,7 @@ void Game::_process(double p_delta) {
 			}
 		}
 	}
-	if (lion) {
+	for (Lion *lion : lions) {
 		lion->look_at = player->get_global_position() + Vector2(0, -60);
 	}
 	if (hurt_test && (hurt_test_t += (float)p_delta) >= 2.0f) {
@@ -319,6 +350,9 @@ void Game::_process(double p_delta) {
 	}
 	if (Input::get_singleton()->is_action_just_pressed("respawn") || player->get_position().y > level->get_height_px() + 300) {
 		player->respawn();
+	}
+	if (player->respawn_count != seen_respawns) { // also out of health: cut, don't pan back
+		seen_respawns = player->respawn_count;
 		camera->snap();
 	}
 	sky_mat->set_shader_parameter("forest", level->forest_weight(camera->get_global_position().x));

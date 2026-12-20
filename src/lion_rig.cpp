@@ -144,6 +144,9 @@ void LionRig::update_pose(float dt) {
 	idle_time = idle ? idle_time + dt : 0.0f;
 	const bool lying = body->want_lie && speed < 10.0f && ground;
 	lie = damp(lie, lying ? 1.0f : 0.0f, lying ? 2.0f : 3.5f, dt);
+	crouch = damp(crouch, body->crouch * (1.0f - lie), 4.0f, dt);
+	snarl = damp(snarl, body->snarl, 10.0f, dt);
+	pant = damp(pant, body->panting ? 1.0f : 0.0f, 3.0f, dt);
 
 	spring(squash, squash_v, 0.0f, 2.2f, 0.35f, dt);
 	const float sq = Math::clamp(squash, -0.6f, 1.0f);
@@ -182,6 +185,10 @@ void LionRig::update_pose(float dt) {
 	sh_y += lean * 8.0f;
 	breathe = std::sin(t * 1.6f) * (1.0f - amp);
 	sh_y += breathe * 1.2f;
+	sh_y += pant * 2.0f * std::sin(t * 9.0f); // flanks heaving
+	// stalking: belly low, shoulder blades up through the back line
+	hip_y += crouch * 18.0f;
+	sh_y += crouch * 24.0f;
 	hip_y += sq * 16.0f;
 	sh_y += sq * 14.0f;
 	half_len -= sq * 3.0f;
@@ -210,7 +217,7 @@ void LionRig::update_pose(float dt) {
 		solve_leg(leg);
 	}
 	// shoulder blades ride up through the back line while their leg bears weight
-	float roll = Math::max(wa, tr * 0.6f) * (1.0f - lie);
+	float roll = Math::max(Math::max(wa, tr * 0.6f), crouch * amp * 1.3f) * (1.0f - lie);
 	scap_near = damp(scap_near, legs[2].stance * roll, 12.0f, dt);
 	scap_far = damp(scap_far, legs[3].stance * roll, 12.0f, dt);
 
@@ -238,6 +245,8 @@ void LionRig::update_pose(float dt) {
 	off += Vector2(14.0f, 14.0f) * ga;                // galloping: head stretched forward and down
 	off += Vector2(-6.0f, -20.0f) * lie;              // lying: head up
 	off += Vector2(-4.0f, -6.0f) * yawn;
+	off += Vector2(12.0f, 22.0f) * crouch;            // stalking: head low, level, forward
+	off += Vector2(-10.0f, -16.0f) * look_up;         // raised to look up into a tree
 	Vector2 head_target = neck_base + rot(off, pitch * 0.4f);
 	if (!head_init) {
 		head_pos = head_target;
@@ -255,15 +264,16 @@ void LionRig::update_pose(float dt) {
 	if (body->has_look) {
 		Vector2 L = get_global_transform().affine_inverse().xform(body->look_at);
 		Vector2 d = L - head_pos;
-		if (d.x > 20.0f) { // in front
-			look_tgt = Math::clamp(std::atan2(d.y, d.x) * 0.6f, -0.35f, 0.4f);
+		if (d.x > -20.0f) { // in front, or straight above
+			look_tgt = Math::clamp(std::atan2(d.y, Math::max(d.x, 60.0f)) * 0.6f, -0.75f, 0.4f);
 		}
 		eye_tgt = Vector2(Math::clamp(d.x * 0.01f, -1.0f, 1.0f), Math::clamp(d.y * 0.01f, -1.0f, 1.0f)) * 1.6f;
 	}
-	look = damp(look, look_tgt * (1.0f - amp), 3.0f, dt);
+	look = damp(look, look_tgt * (1.0f - amp) * (1.0f - crouch), 3.0f, dt);
+	look_up = clamp01((-look - 0.3f) / 0.45f);
 	eye_look = lerpv(eye_look, eye_tgt, 1.0f - std::exp(-6.0f * dt));
 
-	float head_target_ang = pitch * 0.3f + ga * 0.12f + wa * 0.10f + look - yawn * 0.6f - lie * 0.04f + lean * 0.06f - air * vy_n * 0.12f;
+	float head_target_ang = pitch * 0.3f + ga * 0.12f + wa * 0.10f + look - yawn * 0.6f - lie * 0.04f + lean * 0.06f - air * vy_n * 0.12f + crouch * 0.06f;
 	spring(head_ang, head_ang_v, head_target_ang, 2.6f, 0.6f, dt);
 
 	// mane trails the head and streams back at speed
@@ -726,14 +736,14 @@ void LionRig::draw_head() {
 
 	// ears: small and round, dark-backed, half buried in the mane
 	{
-		float ef = ear_flick * std::sin(ear_flick * 18.0f) * 0.35f - yawn * 0.4f;
+		float ef = ear_flick * std::sin(ear_flick * 18.0f) * 0.35f - yawn * 0.4f - snarl * 0.55f - crouch * 0.2f;
 		Vector2 ec = P(-6, -36);
 		draw_shape(ellipse(ec, 9.5f, 11.5f, -0.35f + ef, 18), C_TUFT, 2.0f);
 		safe_fill(this, ellipse(ec + rot(P(2.5f, 1.5f), ef), 6.0f, 8.0f, -0.35f + ef, 14), C_EAR_IN);
 	}
 
 	// jaw: hinge behind the mouth corner; opens for the yawn
-	const float jaw = yawn * 0.95f;
+	const float jaw = Math::max(Math::max(yawn * 0.95f, snarl * 0.45f), pant * (0.17f + 0.06f * std::sin(t * 18.0f)));
 	const Vector2 hinge = P(10, 12);
 	auto J = [&](float x, float y) { return hinge + rot(P(x, y) - hinge, jaw); };
 	const Color chin_col = C_MUZZLE.lerp(C_FUR, 0.35f);
@@ -809,7 +819,7 @@ void LionRig::draw_head() {
 		Vector2 ic = ec + eye_look * 0.6f + P(2.4f, 1.3f);
 		draw_circle(ic, 2.5f, C_PUPIL, true, -1.0f, true);
 		draw_circle(ic + P(1.1f, -1.0f), 0.85f, Color(1, 1, 1, 0.9f), true, -1.0f, true);
-		float lid = Math::clamp(0.32f + (blink > 0 ? std::sin(blink * PI) : 0.0f) * 0.9f + yawn * 0.9f + lie * 0.12f, 0.0f, 1.0f);
+		float lid = Math::clamp(0.32f + (blink > 0 ? std::sin(blink * PI) : 0.0f) * 0.9f + yawn * 0.9f + lie * 0.12f + snarl * 0.2f - look_up * 0.2f, 0.0f, 1.0f);
 		// the lid line follows the eye's slant
 		float l0 = ec.y - 4.8f + lid * 8.4f;
 		auto lid_y = [&](float x) { return l0 + (x - ec.x) * 0.22f; };
@@ -825,7 +835,8 @@ void LionRig::draw_head() {
 		// tear line from the inner corner down the side of the nose
 		line({ ec + P(6.0f, 1.5f), ec + P(11.0f, 7.0f), ec + P(17.0f, 14.0f) }, C_TEAR, 1.8f);
 		// heavy brow
-		PackedVector2Array brow = catmull_closed({ ec + P(-9, -6), ec + P(-2, -10.0f - yawn * 2.0f), ec + P(8, -7.5f),
+		const float bl = snarl * 1.8f; // frown: the brow comes down
+		PackedVector2Array brow = catmull_closed({ ec + P(-9, -6), ec + P(-2, -10.0f - yawn * 2.0f + bl), ec + P(8, -7.5f + bl),
 				ec + P(10, -3.5f), ec + P(2, -5.5f), ec + P(-7, -3.5f) }, 3);
 		safe_fill(this, brow, C_FUR_SHADE);
 		line({ ec + P(-8, -4.0f), ec + P(2, -5.8f), ec + P(10, -3.0f) }, C_OUTLINE, 1.8f);
