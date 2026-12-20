@@ -4,6 +4,7 @@
 #include <godot_cpp/godot.hpp>
 
 #include <godot_cpp/classes/compressed_texture2d.hpp>
+#include <godot_cpp/classes/font_file.hpp>
 #include <godot_cpp/classes/tile_data.hpp>
 
 #include "baboon.h"
@@ -25,6 +26,7 @@ static void initialize_baboo(ModuleInitializationLevel p_level) {
 	// resolve an unregistered class to its registered parent, so register the engine
 	// classes Godot hands us that our code never names.
 	internal::register_engine_class(CompressedTexture2D::get_class_static(), &CompressedTexture2D::_gde_binding_callbacks);
+	internal::register_engine_class(FontFile::get_class_static(), &FontFile::_gde_binding_callbacks); // HUD fallback font
 	internal::register_engine_class(TileData::get_class_static(), &TileData::_gde_binding_callbacks);
 
 	GDREGISTER_CLASS(DustFx);
