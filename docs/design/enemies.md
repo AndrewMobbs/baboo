@@ -161,6 +161,13 @@ at a time along the level's savannah-to-forest structure:
 - Inverts the player's flight instinct (you can't outrun it, so stand
   your ground), which should make it memorable.
 
+**Its ground** (level 1, columns 130-193): a 64-tile (~4,100 px) flat, open
+plain after the tamarind, bounded by a 4-tile pit at each end (rivers for the
+crocodile later) and with nothing to climb or jump up onto: bushes, rocks and
+termite mounds only. Crossing it at a gallop takes ~7 s and most of the
+energy bar, so running is not an answer in the middle of it; the pits only
+help near the ends.
+
 ### Crocodile
 
 - Pits become rivers and ponds.

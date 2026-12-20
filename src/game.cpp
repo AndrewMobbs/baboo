@@ -277,7 +277,7 @@ void Game::_ready() {
 			{ 3.0f, "move_left", true }, { 3.4f, "move_left", false },
 		};
 	} else if (demo && demo_name == "tall") {
-		// climb a tall Ficus sur and hop up its crown tiers (use --start=137)
+		// climb a tall Ficus sur and hop up its crown tiers (use --start=209)
 		demo_steps = {
 			{ 0.3f, "move_right", true }, { 0.85f, "move_right", false },
 			{ 1.0f, "move_up", true }, { 4.0f, "move_up", false },
