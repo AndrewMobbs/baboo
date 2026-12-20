@@ -484,6 +484,20 @@ void Baboon::step_climb_trunk(float dt) {
 
 // ------------------------------------------------------------------ water
 
+void Baboon::seize() {
+	move_state = MOVE_SEIZED;
+	climb_on_trunk = false;
+	sinking = true; // the rig's struggling pose
+	sink_t = 0.0f;
+	galloping = false;
+	balancing = false;
+	jumping = false;
+	gallop_jump = false;
+	display_t = -1.0f;
+	grounded = false;
+	set_velocity(Vector2());
+}
+
 // Deep enough in the water to swim? Called after moving in the normal state.
 bool Baboon::check_enter_water(float vy) {
 	if (!level || swim_block > 0.0f) {
@@ -629,6 +643,11 @@ void Baboon::_physics_process(double p_delta) {
 	if (move_state == MOVE_SWIM) {
 		set_collision_mask(1);
 		step_swim(dt);
+		return;
+	}
+	if (move_state == MOVE_SEIZED) {
+		set_velocity(Vector2());
+		swim_t += dt;
 		return;
 	}
 	// tree boughs (layer 2) are walkable except while climbing a trunk through them

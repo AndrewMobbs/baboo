@@ -15,6 +15,7 @@ class Hud;
 class Lion;
 class Cheetah;
 class Leopard;
+class Crocodile;
 
 // Root node: sets up input, builds the level, spawns the player and camera.
 // Command-line (after `--`): --demo[=climb|ledge]  runs a scripted input sequence (for capture)
@@ -38,6 +39,14 @@ class Leopard;
 //                            --demo=leopard|leopard-display|leopard-bough  (use with --start=262): walk up to
 //                              the leopard's tree and get caught / display as it charges and gallop off /
 //                              start out on a thin bough of its tree, out of its reach
+//                            --croc[=<tile column>]  a crocodile (in the river at that column, default the
+//                              forest river) looping through its behaviours
+//                            --no-crocs  leave out the level's crocodiles
+//                            --croc-log  print the crocodiles' state changes
+//                            --watch=croc  centre the camera on the (first) crocodile
+//                            --demo=croc-bank|croc-swim|croc-escape  (use with --start=190): stand at the
+//                              river's edge and get lunged at / jump in and dawdle (death roll) / jump in
+//                              short and swim hard for the far bank
 //                            Without --lion/--lion-pace, lions start at the level's 'L' markers and hunt.
 class Game : public Node2D {
 	GDCLASS(Game, Node2D)
@@ -63,6 +72,7 @@ private:
 	std::vector<Lion *> lions;
 	std::vector<Cheetah *> cheetahs;
 	std::vector<Leopard *> leopards;
+	std::vector<Crocodile *> crocs;
 	Ref<ShaderMaterial> sky_mat;
 	bool demo = false;
 	String demo_name;

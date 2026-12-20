@@ -26,7 +26,7 @@ cheetah ~100 km/h > lion ~80 > leopard ~58 > baboon ~45.
 | Leopard | between trot and gallop | trotting isn't enough; galloping escapes, but it can follow up trees |
 | Lion | gallop speed | can't be outpaced, only out-lasted to a tree before energy runs out |
 | Cheetah | faster than gallop | running fails: stand and display |
-| Crocodile | barely leaves the water | a crossing / timing hazard, not a chaser |
+| Crocodile | never leaves the water; outswims the baboon | a crossing / timing hazard, not a chaser |
 | Python | very slow | an ambush strike from cover, not a chase |
 
 **Big cats are sprinters, not stayers.** Each cat runs a burst-then-tire
@@ -255,14 +255,49 @@ the lion through `BigCat` / `CatRig`, checked against photos):
 
 ### Crocodile
 
-- Pits become rivers and ponds.
 - Real basis: Nile crocodiles take baboons at the water's edge, and baboons
   are visibly nervous when drinking.
-- **Barely leaves the water.** The danger is a fast, short ambush lunge from
-  the bank, not a slow chase on land.
-- Tell: eyes and nostrils at the surface, or a V-shaped ripple.
+- **Never leaves the water.** The danger is a fast, short lunge from the
+  river at the bank, and the water itself, not a chase on land.
 - Crocodiles are a major threat. Swimming should still give a small chance
   of escape after misjudging a jump into a pit.
+
+**As built:**
+
+- **Only the head and shoulders are ever seen.** A crocodile drawn whole at
+  the baboon's scale would never fit a river the baboon can jump, and a
+  small one looks like a toy. So the head is drawn at a big crocodile's
+  scale, and the body hangs down behind it into the murk (and under the
+  banks), its length left to the imagination. A shader blends everything
+  below the surface into the river colour and fades it out by depth.
+- Looks, from reference photos: long tapered snout with interlocking teeth
+  showing even with the jaws shut (the big fourth lower tooth sits outside
+  the upper jaw), the jaw line kinking up behind the raised eye, nostril
+  bump at the tip; rows of dorsal scutes; olive-grey back, yellowish flank,
+  cream throat; pale mouth.
+- 'N' markers in the map put one in the river below. There are crocodiles in
+  the river between the plain and the forest (widened to 6 columns) and the
+  forest river. The first three rivers have none, so swimming (and escaping
+  cats into the water) is learnt safely first.
+- **Lurking:** only the eyes and nostrils above the surface, drifting along
+  the river. With a baboon within ~500 px of the river it shadows it,
+  heading for the nearer bank. It turns round by sinking out of sight and
+  coming back up facing the other way.
+- **Bank lunge:** a baboon within ~120 px of the edge of a low bank (one no
+  more than ~130 px above the water) sets it off. Tell: the eyes sink (0.4 s).
+  Then it rears up out of the water over the edge, jaws wide, and snaps:
+  0.35 health and the baboon is thrown back up the bank. Walking to the edge
+  and stopping gets you bitten. A galloping jump is past before the jaws
+  arrive. A high bank (the forest river's left bank) is out of reach.
+- **In the water:** after a short reaction (0.4 s if it was watching, 0.8 s
+  if not) it swims after a baboon in its river, faster than the baboon can
+  swim. Close in, a short tell (0.2 s), a lurch and a snap. If that lands it
+  is a **death roll**: the baboon is dragged under in its jaws, 0.5 health,
+  and back to the last ground (the level start at zero health). Displays
+  don't scare it.
+- **The escape:** misjudge a jump and get straight out (hop out near a
+  bank, or swim hard for the nearer one), and it usually misses. A turn, a
+  missed snap or a lunge still in progress all buy time.
 
 ### Water and swimming (done, before the crocodile)
 
@@ -278,7 +313,7 @@ the lion through `BigCat` / `CatRig`, checked against photos):
   bank while still in the water.
 - **Out of energy, the baboon sinks.** Scrabbling, it goes under, and after
   about 1.5 s it is back on the last ground it stood on, with a quarter of
-  the energy bar. Health is not touched (the crocodile will be what hurts).
+  the energy bar. Health is not touched (the crocodile is what hurts).
 - **Big cats don't swim** (true of the African big cats; it's tigers that
   take to water easily). A swimming baboon is out of their reach, so a river
   is an escape from a cat. It waits on the bank, though, and sinking returns
@@ -309,4 +344,4 @@ the lion through `BigCat` / `CatRig`, checked against photos):
    behaviour. This proves out the caught / health rules and the telegraphing.
    (Done: first pass, tuning values above.)
 3. Fierce display action (done), then the cheetah (done: the pure timing test).
-4. Leopard (done), then water and swimming (done), crocodile, python.
+4. Leopard (done), then water and swimming (done), crocodile (done), python.

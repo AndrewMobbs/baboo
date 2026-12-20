@@ -6,6 +6,7 @@
 #include "lion.h"
 #include "cheetah.h"
 #include "leopard.h"
+#include "crocodile.h"
 
 #include <godot_cpp/classes/canvas_layer.hpp>
 #include <godot_cpp/classes/color_rect.hpp>
@@ -146,6 +147,8 @@ void Game::_ready() {
 	bool no_cheetahs = false, cheetah_log = false, watch_cheetah = false;
 	int leopard_col = -1;
 	bool no_leopards = false, leopard_log = false, watch_leopard = false;
+	int croc_col = -1;
+	bool no_crocs = false, croc_log = false, watch_croc = false;
 	auto ground_at = [&](int col) {
 		int row = 0; // the first ground in that column
 		while (row < level->get_height_px() / Level::TILE && !level->is_solid_cell(col, row)) {
@@ -187,6 +190,16 @@ void Game::_ready() {
 			leopard_col = a.substr(10).to_int();
 		} else if (a == "--no-leopards") {
 			no_leopards = true;
+		} else if (a == "--croc") {
+			croc_col = 0;
+		} else if (a.begins_with("--croc=")) {
+			croc_col = a.substr(7).to_int();
+		} else if (a == "--no-crocs") {
+			no_crocs = true;
+		} else if (a == "--croc-log") {
+			croc_log = true;
+		} else if (a == "--watch=croc") {
+			watch_croc = true;
 		} else if (a == "--leopard-log") {
 			leopard_log = true;
 		} else if (a == "--watch=leopard") {
@@ -319,6 +332,33 @@ void Game::_ready() {
 		camera->watch = leopards[0];
 	}
 
+	// crocodiles: behind the terrain (the banks hide the body where it runs
+	// under them; only the head comes up over the edge) and the water
+	auto add_croc = [&](Vector2 at) {
+		Crocodile *c = memnew(Crocodile);
+		c->set_name("Crocodile");
+		c->set_position(at);
+		c->set_level(level);
+		c->set_z_index(-1);
+		add_child(c);
+		crocs.push_back(c);
+		return c;
+	};
+	if (croc_col >= 0) {
+		// a demonstration crocodile looping through its behaviours
+		const int col = croc_col > 0 ? croc_col : 237;
+		add_croc(Vector2((col + 0.5f) * Level::TILE, 0.0f))->showcase = true;
+	} else if (!no_crocs) {
+		for (const Vector2 &p : level->get_croc_spawns()) {
+			Crocodile *c = add_croc(p);
+			c->set_target(player);
+			c->log_ai = croc_log;
+		}
+	}
+	if (watch_croc && !crocs.empty()) {
+		camera->watch = crocs[0];
+	}
+
 	fruit_set = memnew(FruitSet);
 	fruit_set->set_name("Fruit");
 	fruit_set->set_z_index(3);
@@ -420,6 +460,24 @@ void Game::_ready() {
 		demo_steps = {
 			{ 0.5f, "move_right", true }, { 1.8f, "move_right", false },
 			{ 3.0f, "move_left", true }, { 3.4f, "move_left", false },
+		};
+	} else if (demo && demo_name == "croc-bank") {
+		// trot to the edge of the river and stand there (use --start=190)
+		demo_steps = {
+			{ 0.5f, "move_right", true }, { 1.25f, "move_right", false },
+		};
+	} else if (demo && demo_name == "croc-swim") {
+		// jump into the middle of the river and tread water (use --start=190)
+		demo_steps = {
+			{ 0.5f, "move_right", true }, { 1.0f, "jump", true }, { 1.3f, "jump", false },
+			{ 1.3f, "move_right", false },
+		};
+	} else if (demo && demo_name == "croc-escape") {
+		// jump in short, swim hard for the far bank and hop out (use --start=190)
+		demo_steps = {
+			{ 0.5f, "move_right", true }, { 1.0f, "jump", true }, { 1.3f, "jump", false },
+			{ 2.5f, "jump", true }, { 2.85f, "jump", false },
+			{ 3.4f, "move_right", false },
 		};
 	} else if (demo && demo_name.begins_with("leopard")) {
 		// leopard demos script themselves from the leopard's state (step_leopard_demo)
@@ -575,7 +633,7 @@ void Game::_process(double p_delta) {
 	if (demo && demo_name.begins_with("leopard") && !leopards.empty()) {
 		step_leopard_demo((float)p_delta);
 	}
-	if (demo && demo_name.begins_with("swim")) {
+	if (demo && (demo_name.begins_with("swim") || demo_name.begins_with("croc"))) {
 		static int last_state = -1;
 		static bool last_sink = false;
 		if (player->move_state != last_state || player->sinking != last_sink) {

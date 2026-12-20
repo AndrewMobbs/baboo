@@ -35,6 +35,8 @@ public:
 	const std::vector<Vector2> &get_cheetah_spawns() const { return cheetah_spawns; }
 	// 'E' markers: where leopards start (feet position; they lie up in the nearest tree)
 	const std::vector<Vector2> &get_leopard_spawns() const { return leopard_spawns; }
+	// 'N' markers: crocodiles (cell centre, above the river they live in)
+	const std::vector<Vector2> &get_croc_spawns() const { return croc_spawns; }
 	int get_width_px() const { return width * TILE; }
 	int get_height_px() const { return height * TILE; }
 	// 0 = savannah, 1 = forest, smooth across the transition
@@ -71,6 +73,9 @@ public:
 	// '~' cell, under the banks), or +inf where there is no water.
 	float water_surface(float x) const;
 	bool in_water(Vector2 p) const { return p.y > water_surface(p.x); }
+	// The run of water columns under x, with one surface: its edges (the
+	// banks' faces) and surface. False if there's no water under x.
+	bool water_span(float x, float &r_x0, float &r_x1, float &r_surface) const;
 	// Disturb the surface at x: a ripple, plus droplets for strength > ~0.3 (0..1+).
 	void splash(Vector2 p, float strength);
 	static constexpr float WATER_DROP = 40.0f; // surface below the '~' cell's top
@@ -86,6 +91,7 @@ private:
 	std::vector<Vector2> lion_spawns;
 	std::vector<Vector2> cheetah_spawns;
 	std::vector<Vector2> leopard_spawns;
+	std::vector<Vector2> croc_spawns;
 	Ref<RandomNumberGenerator> rng;
 	Ref<Shader> haze_shader;
 

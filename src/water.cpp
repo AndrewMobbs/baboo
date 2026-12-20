@@ -46,7 +46,7 @@ void WaterFx::splash(float x, float strength) {
 	if (ripples.size() > 24) {
 		ripples.erase(ripples.begin());
 	}
-	const int n = (int)(strength * 16.0f);
+	const int n = strength > 0.3f ? (int)(strength * 16.0f) : 0; // ripples only when gentle
 	for (int i = 0; i < n && drops.size() < 160; i++) {
 		float a = Math::deg_to_rad(-90.0f + (rnd() - 0.5f) * 110.0f);
 		float sp_ = (180.0f + rnd() * 320.0f) * Math::min(strength, 1.3f);

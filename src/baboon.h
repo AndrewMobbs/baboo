@@ -20,6 +20,7 @@ public:
 		MOVE_CLIMB = 1,  // on a vertical climbable face
 		MOVE_MANTLE = 2, // pulling up over a ledge (scripted motion)
 		MOVE_SWIM = 3,   // dog-paddling in deep water
+		MOVE_SEIZED = 4, // in a crocodile's jaws: it moves the baboon, input ignored
 	};
 
 	// --- tuning (pixels, seconds) ---
@@ -110,7 +111,12 @@ public:
 	float swim_t = 0.0f;   // time in the water (paddle phase, bob)
 	int splash_count = 0;  // latched: entered the water
 
-	bool is_swimming() const { return move_state == MOVE_SWIM; }
+	// in the water (swimming, or held there by a crocodile)
+	bool is_swimming() const { return move_state == MOVE_SWIM || move_state == MOVE_SEIZED; }
+	bool is_seized() const { return move_state == MOVE_SEIZED; }
+	// Taken by a crocodile: held still (the crocodile places the baboon each
+	// frame) until respawn() releases it.
+	void seize();
 
 	void set_level(Level *p_level) { level = p_level; }
 	BaboonRig *get_rig() const { return rig; }

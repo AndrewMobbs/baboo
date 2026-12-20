@@ -96,6 +96,24 @@ float Level::water_surface(float x) const {
 	return water_top[c];
 }
 
+bool Level::water_span(float x, float &r_x0, float &r_x1, float &r_surface) const {
+	const int c = cell_of(x);
+	if (c < 0 || c >= (int)water_top.size() || !std::isfinite(water_top[c])) {
+		return false;
+	}
+	int a = c, b = c;
+	while (a > 0 && water_top[a - 1] == water_top[c]) {
+		a--;
+	}
+	while (b + 1 < (int)water_top.size() && water_top[b + 1] == water_top[c]) {
+		b++;
+	}
+	r_x0 = a * (float)TILE;
+	r_x1 = (b + 1) * (float)TILE;
+	r_surface = water_top[c];
+	return true;
+}
+
 void Level::splash(Vector2 p, float strength) {
 	if (water_fx) {
 		water_fx->splash(p.x, strength);
@@ -175,6 +193,8 @@ bool Level::load(const String &p_path) {
 				cheetah_spawns.push_back(Vector2((x + 0.5f) * TILE, (y + 1) * TILE - 1.0f));
 			} else if (at(x, y) == 'E') {
 				leopard_spawns.push_back(Vector2((x + 0.5f) * TILE, (y + 1) * TILE - 1.0f));
+			} else if (at(x, y) == 'N') {
+				croc_spawns.push_back(Vector2((x + 0.5f) * TILE, (y + 0.5f) * TILE));
 			}
 		}
 	}
