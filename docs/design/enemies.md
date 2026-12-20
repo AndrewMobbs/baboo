@@ -149,6 +149,48 @@ at a time along the level's savannah-to-forest structure:
 - The display makes it **pause** but not flee (baboons mob leopards; leopards
   back off without panicking). A pause is a window to get away.
 
+**Its ground** (level 1, columns 241-297): the forest past the last pit,
+with two climbable trees. It lies up in the jackalberry (column 252), the
+first tree you meet, so it watches the way through; the tall Ficus sur
+(column 279) is the other tree in its range.
+
+**Visual design** (`src/leopard_rig.cpp`, on the shared `CatRig`, checked
+against photos):
+
+- A little taller than the baboon and much longer (~0.65 m at the shoulder):
+  stocky and low, a long body on short, strong legs with big paws, a heavy
+  chest, a thick neck and a broad head carried low.
+- Golden coat with open black rosettes (darker tawny inside) over the back
+  and flanks; solid spots on the head, neck, legs, rump and the pale lower
+  flanks; white throat, belly and whisker pads; small round ears with black
+  backs; yellow-green eyes; no tear marks.
+- Long, thick tail, spotted, white underneath toward the end, the curled tip
+  black on top.
+- Poses: the cat gaits, stalk, the pause (crouched back, ears flat,
+  snarling), lying up on a fork with the **tail hanging straight down** (the
+  tell), and climbing: turned head-up against the trunk, bounding up it.
+
+**Behaviour** (`src/leopard.cpp`, placed with `E` in the level map; it lies up
+in the nearest tree):
+
+- Notices the baboon within ~800 px (on its ground or up a tree in its range),
+  gets up and stares (~0.8 s), leaps down, stalks, then rushes from ~380 px at
+  470 px/s (between the baboon's trot and gallop) for up to 3.5 s and pounces:
+  0.3 damage with knockback. Galloping away works if there's room.
+- **Climbs**: if the baboon goes up a tree in its range, it runs to the trunk
+  and bounds up at 230 px/s (the baboon climbs at 170), swiping at a baboon
+  just above it. A slow climber is caught on the trunk.
+- **On the fork it keeps to the thick wood** (within 15 px of the trunk) and
+  swipes about 120 px out, up to ~190 px above it. Out along a long bough, or
+  a tier or two up the crown, the baboon is out of reach: it watches, lies
+  down with its tail hanging, and gives up after 12 s (in its own tree it
+  stays lying up and ignores the baboon for 12 s; in another tree it leaps
+  down and goes home). A baboon on a low bough below the fork is followed
+  down the trunk; one within reach of the ground is struck from below.
+- **The display** (at its fiercest, facing it, within ~700 px) stops it for
+  2 s, crouched and snarling; then it presses on regardless for 4 s. Not
+  while it's lying up or in mid-pounce.
+
 ### Cheetah
 
 - Fastest; can't climb. Open savannah only.
@@ -246,4 +288,4 @@ the lion through `BigCat` / `CatRig`, checked against photos):
    behaviour. This proves out the caught / health rules and the telegraphing.
    (Done: first pass, tuning values above.)
 3. Fierce display action (done), then the cheetah (done: the pure timing test).
-4. Leopard, python, crocodile (with water).
+4. Leopard (done), then python, crocodile (with water).

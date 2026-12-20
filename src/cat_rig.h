@@ -101,6 +101,8 @@ protected:
 	float pant = 0.0f;      // tired: mouth open, flanks heaving
 	float fear = 0.0f;      // ears flat, tail low, head down
 	float look_up = 0.0f;   // 0..1 head raised toward prey above (in a tree)
+	float climb = 0.0f;     // 0..1 turned up against a trunk
+	float hang = 0.0f;      // 0..1 tail hanging straight down (lying up in a tree)
 	float idle_time = 0.0f;
 	Vector2 prev_vel;
 	Vector2 accel_s;

@@ -11,6 +11,8 @@
 #include "baboon_rig.h"
 #include "cheetah.h"
 #include "cheetah_rig.h"
+#include "leopard.h"
+#include "leopard_rig.h"
 #include "big_cat.h"
 #include "cat_rig.h"
 #include "follow_camera.h"
@@ -49,6 +51,8 @@ static void initialize_baboo(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(Lion);
 	GDREGISTER_CLASS(CheetahRig);
 	GDREGISTER_CLASS(Cheetah);
+	GDREGISTER_CLASS(LeopardRig);
+	GDREGISTER_CLASS(Leopard);
 	GDREGISTER_CLASS(Game);
 }
 

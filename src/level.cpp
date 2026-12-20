@@ -128,6 +128,8 @@ bool Level::load(const String &p_path) {
 				lion_spawns.push_back(Vector2((x + 0.5f) * TILE, (y + 1) * TILE - 1.0f));
 			} else if (at(x, y) == 'C') {
 				cheetah_spawns.push_back(Vector2((x + 0.5f) * TILE, (y + 1) * TILE - 1.0f));
+			} else if (at(x, y) == 'E') {
+				leopard_spawns.push_back(Vector2((x + 0.5f) * TILE, (y + 1) * TILE - 1.0f));
 			}
 		}
 	}
@@ -455,6 +457,19 @@ const TreeTrunk *Level::find_trunk(float x0, float x1, float y) const {
 		}
 	}
 	return nullptr;
+}
+
+const TreeTrunk *Level::nearest_trunk(float x, float max_dx) const {
+	const TreeTrunk *best = nullptr;
+	float best_d = max_dx;
+	for (const TreeTrunk &t : trunks) {
+		float d = std::abs((t.x0 + t.x1) * 0.5f - x);
+		if (d <= best_d) {
+			best_d = d;
+			best = &t;
+		}
+	}
+	return best;
 }
 
 const TreePlatform *Level::bough_beside(const TreeTrunk &t, int side, float feet_y, float tol) const {

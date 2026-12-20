@@ -57,7 +57,7 @@ void CatRig::_process(double p_delta) {
 void CatRig::update_pose(float dt) {
 	const Vector2 vel = body->get_velocity();
 	const bool ground = body->grounded;
-	const float speed = std::abs(vel.x) / shape.scale;
+	const float speed = (body->climbing ? std::abs(vel.y) : std::abs(vel.x)) / shape.scale;
 
 	// --- turnaround: squash through zero width (heavier and slower than the baboon) ---
 	{
@@ -69,8 +69,16 @@ void CatRig::update_pose(float dt) {
 	float turn_k = 1.0f - std::abs(fv);
 	set_scale(Vector2((fv < 0 ? -1.0f : 1.0f) * (0.3f + 0.7f * std::abs(fv)), 1.0f + 0.05f * turn_k) * shape.scale);
 	const float fsign = facing_vis >= 0 ? 1.0f : -1.0f;
+	// climbing: turned head-up against the trunk, which becomes its ground
+	// (facing the trunk; the local frame's +x points up, +y into the trunk)
+	climb = damp(climb, body->climbing ? 1.0f : 0.0f, 12.0f, dt);
+	set_rotation(-fsign * climb * PI * 0.5f);
+	hang = damp(hang, body->tail_hang ? 1.0f : 0.0f, 3.0f, dt);
 
 	Vector2 lvel = Vector2(vel.x * fsign, vel.y) / shape.scale; // in rig units
+	if (body->climbing) {
+		lvel = Vector2(-vel.y, 0.0f) / shape.scale; // up the trunk is forward
+	}
 	Vector2 acc = (vel - prev_vel) / dt / shape.scale;
 	prev_vel = vel;
 	acc.x *= fsign;
@@ -364,7 +372,7 @@ void CatRig::update_tail(float dt) {
 	// Lying: down to the ground, then along it.
 	static const float lie_deg[TAIL_N] = { 118, 104, 96, 112, 140, 164, 176, 182, 186, 188, 188, 186, 182, 178, 172 };
 	float rest[TAIL_N];
-	float run_k = clamp01(gallop * amp + air * 0.6f);
+	float run_k = Math::max(clamp01(gallop * amp + air * 0.6f), climb); // climbing: out behind (down the trunk)
 	for (int i = 0; i < TAIL_N; i++) {
 		float a = lerpf(lerpf(stand_deg[i], run_deg[i], run_k), lie_deg[i], lie) * PI / 180.0f;
 		// idle tip flicks
@@ -372,6 +380,8 @@ void CatRig::update_tail(float dt) {
 		a += flick * w * 0.5f * std::sin(flick * 14.0f) * (1.0f - run_k);
 		a += coil * w * 0.3f * std::sin(t * 15.0f);                  // coiled: the tip twitches
 		a = lerpf(a, 100.0f * PI / 180.0f, fear * 0.55f * (1.0f - w * 0.5f)); // fear: held low
+		// lying up in a tree: straight down off the bough, the tip curling a little
+		a = lerpf(a, (i < 2 ? 130.0f - i * 25.0f : 88.0f + (i > 11 ? (i - 11) * 9.0f : 0.0f)) * PI / 180.0f, hang);
 		rest[i] = a;
 	}
 	if (!tail_init) {
@@ -398,7 +408,9 @@ void CatRig::update_tail(float dt) {
 	tail_pts[0] = tail_base;
 	for (int i = 0; i < TAIL_N; i++) {
 		Vector2 p = tail_pts[i] + dir(tail_a[i]) * shape.tail_seg;
-		p.y = Math::min(p.y, -4.0f); // rests on the ground rather than through it
+		if (hang < 0.5f) {
+			p.y = Math::min(p.y, -4.0f); // rests on the ground rather than through it
+		}
 		tail_pts[i + 1] = p;
 	}
 }

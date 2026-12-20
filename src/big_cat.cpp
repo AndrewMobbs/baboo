@@ -72,6 +72,11 @@ void BigCat::_physics_process(double p_delta) {
 	}
 	const float dt = (float)p_delta;
 	think(dt);
+	if (kinematic) {
+		grounded = true;
+		leaping = false;
+		return;
+	}
 	Vector2 v = get_velocity();
 	const bool was_grounded = grounded;
 

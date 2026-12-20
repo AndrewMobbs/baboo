@@ -30,6 +30,8 @@ public:
 	const std::vector<Vector2> &get_lion_spawns() const { return lion_spawns; }
 	// 'C' markers: where cheetahs start (feet position)
 	const std::vector<Vector2> &get_cheetah_spawns() const { return cheetah_spawns; }
+	// 'E' markers: where leopards start (feet position; they lie up in the nearest tree)
+	const std::vector<Vector2> &get_leopard_spawns() const { return leopard_spawns; }
 	int get_width_px() const { return width * TILE; }
 	int get_height_px() const { return height * TILE; }
 	// 0 = savannah, 1 = forest, smooth across the transition
@@ -54,9 +56,12 @@ public:
 	bool find_platform_top(float x, float y_min, float y_max, float &r_top) const;
 	// A trunk overlapping [x0, x1] horizontally at height y, or nullptr.
 	const TreeTrunk *find_trunk(float x0, float x1, float y) const;
+	// The trunk whose centre is nearest x, within max_dx, or nullptr.
+	const TreeTrunk *nearest_trunk(float x, float max_dx) const;
 	// A bough attached to `side` of the trunk with its top near feet_y, or nullptr.
 	const TreePlatform *bough_beside(const TreeTrunk &t, int side, float feet_y, float tol) const;
 	const std::vector<FruitSpot> &get_fruit_spots() const { return fruit_spots; }
+	const std::vector<TreePlatform> &get_tree_platforms() const { return tree_platforms; }
 
 protected:
 	static void _bind_methods() {}
@@ -68,6 +73,7 @@ private:
 	Vector2 spawn;
 	std::vector<Vector2> lion_spawns;
 	std::vector<Vector2> cheetah_spawns;
+	std::vector<Vector2> leopard_spawns;
 	Ref<RandomNumberGenerator> rng;
 	Ref<Shader> haze_shader;
 

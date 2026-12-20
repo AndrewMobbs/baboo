@@ -5,6 +5,7 @@
 #include "level.h"
 #include "lion.h"
 #include "cheetah.h"
+#include "leopard.h"
 
 #include <godot_cpp/classes/canvas_layer.hpp>
 #include <godot_cpp/classes/color_rect.hpp>
@@ -143,6 +144,8 @@ void Game::_ready() {
 	bool lion_log = false;
 	int cheetah_col = -1;
 	bool no_cheetahs = false, cheetah_log = false, watch_cheetah = false;
+	int leopard_col = -1;
+	bool no_leopards = false, leopard_log = false, watch_leopard = false;
 	auto ground_at = [&](int col) {
 		int row = 0; // the first ground in that column
 		while (row < level->get_height_px() / Level::TILE && !level->is_solid_cell(col, row)) {
@@ -178,6 +181,16 @@ void Game::_ready() {
 			cheetah_log = true;
 		} else if (a == "--watch=cheetah") {
 			watch_cheetah = true;
+		} else if (a == "--leopard") {
+			leopard_col = 0;
+		} else if (a.begins_with("--leopard=")) {
+			leopard_col = a.substr(10).to_int();
+		} else if (a == "--no-leopards") {
+			no_leopards = true;
+		} else if (a == "--leopard-log") {
+			leopard_log = true;
+		} else if (a == "--watch=leopard") {
+			watch_leopard = true;
 		} else if (a == "--lion-log") {
 			lion_log = true;
 		} else if (a == "--no-lions") {
@@ -277,6 +290,35 @@ void Game::_ready() {
 		camera->watch = cheetahs[0];
 	}
 
+	auto add_leopard = [&](Vector2 at) {
+		Leopard *c = memnew(Leopard);
+		c->set_name("Leopard");
+		c->set_position(at);
+		c->set_level(level);
+		c->set_z_index(1);
+		add_child(c);
+		leopards.push_back(c);
+		return c;
+	};
+	if (demo && demo_name == "climb") {
+		no_leopards = true; // the end wall is in the leopard's range: keep the demo about climbing
+	}
+	if (leopard_col >= 0) {
+		// a demonstration leopard looping through its gaits and poses
+		Leopard *c = add_leopard(ground_at(leopard_col > 0 ? leopard_col : Level::cell_of(spawn.x) + 3));
+		c->showcase = true;
+		c->has_look = true;
+	} else if (!no_leopards) {
+		for (const Vector2 &p : level->get_leopard_spawns()) {
+			Leopard *c = add_leopard(p);
+			c->set_target(player);
+			c->log_ai = leopard_log;
+		}
+	}
+	if (watch_leopard && !leopards.empty()) {
+		camera->watch = leopards[0];
+	}
+
 	fruit_set = memnew(FruitSet);
 	fruit_set->set_name("Fruit");
 	fruit_set->set_z_index(3);
@@ -363,6 +405,9 @@ void Game::_ready() {
 			{ 1.45f, "jump", true }, { 1.52f, "jump", false },
 			{ 3.2f, "move_right", false },
 		};
+	} else if (demo && demo_name.begins_with("leopard")) {
+		// leopard demos script themselves from the leopard's state (step_leopard_demo)
+		demo_steps = {};
 	} else if (demo && demo_name.begins_with("cheetah")) {
 		// cheetah demos script themselves from the cheetah's state (step_cheetah_demo)
 		demo_steps = {};
@@ -424,6 +469,66 @@ void Game::step_cheetah_demo(float dt) {
 	}
 }
 
+// Leopard demos, from the leopard's state: walk left toward its tree until it
+// notices; then stand (and get caught), or display as it charges and gallop
+// away; or start out on the thin end of a bough of its tree.
+void Game::step_leopard_demo(float dt) {
+	(void)dt;
+	Input *in = Input::get_singleton();
+	const Leopard *c = leopards[0];
+	if (demo_name == "leopard-bough") {
+		if (!demo_ck_done && demo_t > 0.3f) {
+			// the outer end of the first crown bough (high, unattached) of the
+			// tree nearest the leopard
+			const TreeTrunk *t = level->nearest_trunk(c->get_position().x, 400.0f);
+			const TreePlatform *best = nullptr;
+			for (const TreePlatform &p : level->get_tree_platforms()) {
+				// the lowest crown bough whose outer end is out of its reach from the
+				// fork: long enough, or high enough
+				auto reach = [&](const TreePlatform &q) {
+					const float cx = (t->x0 + t->x1) * 0.5f;
+					return Math::max(std::abs(q.x0 - cx), std::abs(q.x1 - cx));
+				};
+				if (t && p.tree == t->tree && p.side == 0 && p.y < t->y_top - 40.0f && (reach(p) > 185.0f || p.y < t->y_top - 200.0f)
+						&& (!best || p.y > best->y)) {
+					best = &p;
+				}
+			}
+			if (best) {
+				const float cx = (t->x0 + t->x1) * 0.5f;
+				const bool right = std::abs(best->x1 - cx) > std::abs(best->x0 - cx);
+				player->set_position(Vector2(right ? best->x1 - 22.0f : best->x0 + 22.0f, best->y - 1.0f));
+				player->set_velocity(Vector2());
+			}
+			demo_ck_done = true;
+		}
+		return;
+	}
+	if (c->ai != demo_ck_ai) {
+		demo_ck_ai = c->ai;
+		demo_ck_t = 0.0f;
+	} else {
+		demo_ck_t += dt;
+	}
+	if (demo_t > 0.5f && (c->ai == Leopard::AI_REST || c->ai == Leopard::AI_HOME) && !demo_ck_done) {
+		in->action_press("move_left"); // walk on until it notices
+		return;
+	}
+	in->action_release("move_left");
+	if (demo_ck_done) {
+		return;
+	}
+	if (demo_name == "leopard-display" && c->ai == Leopard::AI_CHARGE) {
+		demo_steps.push_back({ demo_t, "display", true });
+		demo_steps.push_back({ demo_t + 0.1f, "display", false });
+		// as it stops short: turn and gallop off (double tap and hold)
+		demo_steps.push_back({ demo_t + 1.3f, "move_right", true });
+		demo_steps.push_back({ demo_t + 1.4f, "move_right", false });
+		demo_steps.push_back({ demo_t + 1.5f, "move_right", true });
+		demo_ck_done = true;
+	}
+}
+
 void Game::_process(double p_delta) {
 	if (Engine::get_singleton()->is_editor_hint() || !player) {
 		return;
@@ -447,6 +552,12 @@ void Game::_process(double p_delta) {
 	}
 	if (demo && demo_name.begins_with("cheetah") && !cheetahs.empty()) {
 		step_cheetah_demo((float)p_delta);
+	}
+	for (Leopard *c : leopards) {
+		c->look_at = player->get_global_position() + Vector2(0, -60);
+	}
+	if (demo && demo_name.begins_with("leopard") && !leopards.empty()) {
+		step_leopard_demo((float)p_delta);
 	}
 	if (hurt_test && (hurt_test_t += (float)p_delta) >= 2.0f) {
 		hurt_test_t = 0.0f;

@@ -14,6 +14,7 @@ class FruitSet;
 class Hud;
 class Lion;
 class Cheetah;
+class Leopard;
 
 // Root node: sets up input, builds the level, spawns the player and camera.
 // Command-line (after `--`): --demo[=climb|ledge]  runs a scripted input sequence (for capture)
@@ -30,6 +31,13 @@ class Cheetah;
 //                            --demo=cheetah-scare|cheetah-early|cheetah-late|cheetah-run  walk onto the
 //                              plain (use --start=140) and display as it sets / while it stalks / once
 //                              it's sprinting, or try to outrun it
+//                            --leopard[=<tile column>]  a leopard looping through its gaits and poses
+//                            --no-leopards  leave out the level's leopards
+//                            --leopard-log  print the leopards' state changes
+//                            --watch=leopard  centre the camera on the (first) leopard
+//                            --demo=leopard|leopard-display|leopard-bough  (use with --start=262): walk up to
+//                              the leopard's tree and get caught / display as it charges and gallop off /
+//                              start out on a thin bough of its tree, out of its reach
 //                            Without --lion/--lion-pace, lions start at the level's 'L' markers and hunt.
 class Game : public Node2D {
 	GDCLASS(Game, Node2D)
@@ -54,6 +62,7 @@ private:
 	Hud *hud = nullptr;
 	std::vector<Lion *> lions;
 	std::vector<Cheetah *> cheetahs;
+	std::vector<Leopard *> leopards;
 	Ref<ShaderMaterial> sky_mat;
 	bool demo = false;
 	String demo_name;
@@ -71,6 +80,7 @@ private:
 	bool demo_ck_done = false;
 
 	void step_cheetah_demo(float dt);
+	void step_leopard_demo(float dt);
 	void setup_input();
 	void setup_sky();
 	void setup_hud();
