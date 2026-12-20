@@ -123,7 +123,7 @@ void Leopard::cling(int side) {
 // ---------------------------------------------------------------- hunting
 
 bool Leopard::baboon_in_tree(TreeTrunk &r_tree) const {
-	if (!target || !level) {
+	if (!target || !level || target->is_swimming()) {
 		return false;
 	}
 	const Vector2 tp = target->get_position();
@@ -137,7 +137,7 @@ bool Leopard::baboon_in_tree(TreeTrunk &r_tree) const {
 }
 
 bool Leopard::baboon_on_ground() const {
-	if (!target) {
+	if (!target || target->is_swimming()) {
 		return false;
 	}
 	const Vector2 tp = target->get_position();

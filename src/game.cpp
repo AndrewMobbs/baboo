@@ -405,6 +405,22 @@ void Game::_ready() {
 			{ 1.45f, "jump", true }, { 1.52f, "jump", false },
 			{ 3.2f, "move_right", false },
 		};
+	} else if (demo && demo_name == "swim") {
+		// trot off the bank into the river, paddle across, hop out, cling to the far
+		// bank and scramble up it (use --start=53)
+		demo_steps = {
+			{ 0.5f, "move_right", true },
+			{ 4.6f, "jump", true }, { 5.0f, "jump", false },
+			{ 5.0f, "move_up", true }, { 6.4f, "move_up", false },
+			{ 6.6f, "move_right", false },
+		};
+	} else if (demo && demo_name == "swim-sink") {
+		// into the river and tread water until the energy is gone: sink, and back
+		// on the bank (use --start=53)
+		demo_steps = {
+			{ 0.5f, "move_right", true }, { 1.8f, "move_right", false },
+			{ 3.0f, "move_left", true }, { 3.4f, "move_left", false },
+		};
 	} else if (demo && demo_name.begins_with("leopard")) {
 		// leopard demos script themselves from the leopard's state (step_leopard_demo)
 		demo_steps = {};
@@ -558,6 +574,15 @@ void Game::_process(double p_delta) {
 	}
 	if (demo && demo_name.begins_with("leopard") && !leopards.empty()) {
 		step_leopard_demo((float)p_delta);
+	}
+	if (demo && demo_name.begins_with("swim")) {
+		static int last_state = -1;
+		static bool last_sink = false;
+		if (player->move_state != last_state || player->sinking != last_sink) {
+			last_state = player->move_state;
+			last_sink = player->sinking;
+			UtilityFunctions::print("swim demo t ", demo_t, " state ", last_state, " sinking ", last_sink, " pos ", player->get_position(), " energy ", player->energy);
+		}
 	}
 	if (hurt_test && (hurt_test_t += (float)p_delta) >= 2.0f) {
 		hurt_test_t = 0.0f;

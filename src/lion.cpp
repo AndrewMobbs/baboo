@@ -104,8 +104,8 @@ void Lion::step_showcase(float dt) {
 // ---------------------------------------------------------------- hunting
 
 bool Lion::target_reachable() const {
-	if (!target) {
-		return false;
+	if (!target || target->is_swimming()) {
+		return false; // cats don't swim: the river is an escape
 	}
 	const Vector2 tp = target->get_position();
 	if (!in_range(tp.x, 140.0f)) {

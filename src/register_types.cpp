@@ -12,6 +12,7 @@
 #include "cheetah.h"
 #include "cheetah_rig.h"
 #include "leopard.h"
+#include "water.h"
 #include "leopard_rig.h"
 #include "big_cat.h"
 #include "cat_rig.h"
@@ -53,6 +54,7 @@ static void initialize_baboo(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(Cheetah);
 	GDREGISTER_CLASS(LeopardRig);
 	GDREGISTER_CLASS(Leopard);
+	GDREGISTER_CLASS(WaterFx);
 	GDREGISTER_CLASS(Game);
 }
 

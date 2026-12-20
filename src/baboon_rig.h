@@ -79,6 +79,9 @@ private:
 	int wall_side = 1;
 	// ledge pull-up: pose anchored to the grabbed corner in world space
 	float mantle_w = 0.0f;
+	// swimming: body flat with the head out, dog-paddle legs
+	float swimk = 0.0f, sinkk = 0.0f;
+	float paddle = 0.0f; // paddle cycle 0..1
 	float mk_up = 0.0f, mk_fwd = 0.0f; // progress up beside the edge, then over it
 	Transform2D mantle_inv;            // world -> rig-local this frame
 	float lean = 0.0f;

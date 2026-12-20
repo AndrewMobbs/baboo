@@ -19,6 +19,7 @@ public:
 		MOVE_NORMAL = 0, // running / jumping
 		MOVE_CLIMB = 1,  // on a vertical climbable face
 		MOVE_MANTLE = 2, // pulling up over a ledge (scripted motion)
+		MOVE_SWIM = 3,   // dog-paddling in deep water
 	};
 
 	// --- tuning (pixels, seconds) ---
@@ -65,6 +66,16 @@ public:
 	float hind_paw_x = -32.0f;
 	float balance_speed = 130.0f;
 
+	// swimming: slow, and costly (no regen while in the water); out of energy
+	// and the baboon sinks and is returned to the last ground
+	float swim_speed = 110.0f;
+	float swim_accel = 500.0f;
+	float swim_drain = 0.2f;       // energy per second in the water (~5 s from full)
+	float swim_float_depth = 76.0f; // feet this far below the surface: head just out
+	float swim_hop_height = 150.0f; // jump from the water: enough to clear a bank
+	float swim_hop_cost = 0.08f;
+	float sink_time = 1.6f;         // going under, before the respawn
+
 	// --- state read by the rig ---
 	int facing = 1;         // +1 right, -1 left
 	float move_input = 0.0f; // -1..1
@@ -94,6 +105,12 @@ public:
 	int land_count = 0;
 	float last_land_speed = 0.0f;
 	Vector2 respawn_point;
+	bool sinking = false;  // out of energy in the water
+	float sink_t = 0.0f;
+	float swim_t = 0.0f;   // time in the water (paddle phase, bob)
+	int splash_count = 0;  // latched: entered the water
+
+	bool is_swimming() const { return move_state == MOVE_SWIM; }
 
 	void set_level(Level *p_level) { level = p_level; }
 	BaboonRig *get_rig() const { return rig; }
@@ -135,6 +152,10 @@ private:
 	bool climb_on_trunk = false; // climbing a tree trunk (not a terrain face)
 	TreeTrunk climb_tr{};
 	float balance_target_x = 0.0f;
+	float swim_block = 0.0f; // after hopping out, don't fall straight back into swimming
+
+	bool check_enter_water(float vy);
+	void step_swim(float dt);
 
 	void update_gallop_input(float dt);
 	bool try_ledge_grab(Vector2 p, bool allow_solid, bool allow_platform);

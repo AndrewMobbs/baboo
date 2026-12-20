@@ -185,7 +185,7 @@ void BigCat::hop_steps() {
 }
 
 bool BigCat::try_strike(float damage, Vector2 knock, float reach, float height) {
-	if (!target || target->hurt_timer > 0.0f) {
+	if (!target || target->hurt_timer > 0.0f || target->is_swimming()) {
 		return false;
 	}
 	const Vector2 me = get_position(), tp = target->get_position();

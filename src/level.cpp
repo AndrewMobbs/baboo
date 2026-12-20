@@ -1,4 +1,5 @@
 #include "level.h"
+#include "water.h"
 
 #include <godot_cpp/classes/canvas_item_material.hpp>
 #include <godot_cpp/classes/collision_shape2d.hpp>
@@ -87,6 +88,50 @@ bool Level::is_climbable_face(int x, int y, int side, int min_run) const {
 	return run >= min_run;
 }
 
+float Level::water_surface(float x) const {
+	int c = cell_of(x);
+	if (c < 0 || c >= (int)water_top.size()) {
+		return std::numeric_limits<float>::infinity();
+	}
+	return water_top[c];
+}
+
+void Level::splash(Vector2 p, float strength) {
+	if (water_fx) {
+		water_fx->splash(p.x, strength);
+	}
+}
+
+// Water fills the '~' cells: one span per run of watery columns, drawn in
+// front of whatever is in it (a murky savannah river).
+void Level::build_water() {
+	water_top.assign(width, std::numeric_limits<float>::infinity());
+	for (int x = 0; x < width; x++) {
+		for (int y = 0; y < height; y++) {
+			if (at(x, y) == '~') {
+				water_top[x] = y * TILE - WATER_DROP;
+				break;
+			}
+		}
+	}
+	water_fx = memnew(WaterFx);
+	water_fx->set_name("Water");
+	water_fx->set_z_index(3); // in front of the player: the submerged body is tinted
+	for (int x = 0; x < width;) {
+		if (!std::isfinite(water_top[x])) {
+			x++;
+			continue;
+		}
+		int x1 = x;
+		while (x1 + 1 < width && water_top[x1 + 1] == water_top[x]) {
+			x1++;
+		}
+		water_fx->add_span(x * TILE, (x1 + 1) * TILE, water_top[x], get_height_px() + 400.0f);
+		x = x1 + 1;
+	}
+	add_child(water_fx);
+}
+
 float Level::forest_weight(float world_x) const {
 	float b = forest_col * (float)TILE;
 	return smooth01((world_x - (b - 900.0f)) / 1800.0f);
@@ -142,6 +187,7 @@ bool Level::load(const String &p_path) {
 	build_trees();
 	build_tiles();
 	build_collision();
+	build_water();
 	return true;
 }
 

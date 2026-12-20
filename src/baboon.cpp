@@ -9,6 +9,7 @@
 #include <godot_cpp/core/math.hpp>
 
 #include <cmath>
+#include <limits>
 
 using namespace godot;
 
@@ -64,6 +65,9 @@ void Baboon::respawn() {
 	reset_physics_interpolation();
 	stun_timer = 0.0f;
 	display_t = -1.0f;
+	sinking = false;
+	sink_t = 0.0f;
+	swim_block = 0.0f;
 	respawn_count++;
 }
 
@@ -119,8 +123,12 @@ void Baboon::update_gallop_input(float dt) {
 		}
 		held_dir = d;
 	}
-	if (energy <= 0.0f) {
+	if (energy <= 0.0f || move_state == MOVE_SWIM) {
 		galloping = false;
+	}
+	if (move_state == MOVE_SWIM) { // treading water is hard work; no rest in it
+		energy = Math::max(0.0f, energy - swim_drain * dt);
+		return;
 	}
 	energy = galloping && grounded ? Math::max(0.0f, energy - gallop_drain * dt)
 								   : Math::min(1.0f, energy + (galloping ? 0.0f : gallop_regen * dt));
@@ -474,6 +482,97 @@ void Baboon::step_climb_trunk(float dt) {
 	}
 }
 
+// ------------------------------------------------------------------ water
+
+// Deep enough in the water to swim? Called after moving in the normal state.
+bool Baboon::check_enter_water(float vy) {
+	if (!level || swim_block > 0.0f) {
+		return false;
+	}
+	const Vector2 p = get_position();
+	const float surf = level->water_surface(p.x);
+	if (!std::isfinite(surf) || p.y < surf + 30.0f) {
+		return false;
+	}
+	move_state = MOVE_SWIM;
+	sinking = false;
+	sink_t = 0.0f;
+	swim_t = 0.0f;
+	galloping = false;
+	balancing = false;
+	jumping = false;
+	gallop_jump = false;
+	display_t = -1.0f;
+	grounded = false;
+	Vector2 v = get_velocity();
+	v.x *= 0.5f;
+	v.y *= 0.25f; // the water takes the fall
+	set_velocity(v);
+	splash_count++;
+	level->splash(Vector2(p.x, surf), Math::clamp(Math::abs(vy) / 900.0f, 0.25f, 1.3f));
+	return true;
+}
+
+void Baboon::step_swim(float dt) {
+	Input *in = Input::get_singleton();
+	Vector2 p = get_position();
+	Vector2 v = get_velocity();
+	const float surf = level ? level->water_surface(p.x) : std::numeric_limits<float>::infinity();
+	swim_t += dt;
+	if (!std::isfinite(surf)) {
+		move_state = MOVE_NORMAL; // drifted out of the water (shouldn't happen: pits have walls)
+		return;
+	}
+
+	if (!sinking && energy <= 0.0f) {
+		sinking = true;
+		sink_t = 0.0f;
+		level->splash(Vector2(p.x, surf), 0.3f);
+	}
+	if (sinking) {
+		sink_t += dt;
+		v.x = approach(v.x, 0.0f, 300.0f * dt);
+		v.y = approach(v.y, 75.0f, 220.0f * dt);
+		set_velocity(v);
+		move_and_slide();
+		if (sink_t >= sink_time) {
+			energy = Math::max(energy, 0.25f); // enough to get going again
+			respawn();
+		}
+		return;
+	}
+
+	// hop out (a costly lunge; the air ledge grab takes the bank)
+	if (in->is_action_just_pressed("jump") && stun_timer <= 0.0f && energy >= swim_hop_cost) {
+		energy -= swim_hop_cost;
+		move_state = MOVE_NORMAL;
+		swim_block = 0.35f;
+		v.y = -std::sqrt(2.0f * gravity * swim_hop_height);
+		v.x = move_input * trot_speed * 0.6f;
+		jumping = true;
+		jump_count++;
+		grounded = false;
+		set_velocity(v);
+		level->splash(Vector2(p.x, surf), 0.55f);
+		return;
+	}
+
+	// float at depth with a gentle bob; the stroke pushes the head up a little
+	const float stroke = std::abs(move_input) > 0.0f ? 1.0f : 0.0f;
+	const float target_y = surf + swim_float_depth + 3.0f * std::sin(swim_t * 3.2f) - stroke * 4.0f;
+	v.y += (40.0f * (target_y - p.y) - 12.0f * v.y) * dt;
+	v.x = approach(v.x, move_input * swim_speed, swim_accel * dt);
+	if (move_input != 0.0f) {
+		facing = move_input > 0.0f ? 1 : -1;
+	}
+	set_velocity(v);
+	move_and_slide();
+	if (is_on_floor()) {
+		move_state = MOVE_NORMAL; // found the bottom: wading
+		grounded = true;
+	}
+}
+
 // ------------------------------------------------------------------ physics
 
 void Baboon::_physics_process(double p_delta) {
@@ -489,6 +588,7 @@ void Baboon::_physics_process(double p_delta) {
 	}
 	update_gallop_input(dt);
 	regrab_block = Math::max(0.0f, regrab_block - dt);
+	swim_block = Math::max(0.0f, swim_block - dt);
 	hurt_timer = Math::max(0.0f, hurt_timer - dt);
 	stun_timer = Math::max(0.0f, stun_timer - dt);
 	display_cool = Math::max(0.0f, display_cool - dt);
@@ -524,6 +624,11 @@ void Baboon::_physics_process(double p_delta) {
 
 	if (move_state == MOVE_MANTLE) {
 		step_mantle(dt);
+		return;
+	}
+	if (move_state == MOVE_SWIM) {
+		set_collision_mask(1);
+		step_swim(dt);
 		return;
 	}
 	// tree boughs (layer 2) are walkable except while climbing a trunk through them
@@ -673,19 +778,24 @@ void Baboon::_physics_process(double p_delta) {
 		gallop_jump = false;
 	}
 	grounded = now_floor;
+	if (!now_floor && check_enter_water(prev_vy)) {
+		return;
+	}
 
 	// --- airborne: grab a ledge within reach, or cling to a climbable face ---
 	if (!now_floor && regrab_block <= 0.0f && level) {
 		const Vector2 p = get_position();
+		// in the water, only a ledge within reach will do (no clinging to the bank)
 		const bool toward = move_input * facing > 0.3f;
+		const bool cling = toward && !level->in_water(p);
 		if (v.y > -250.0f && try_ledge_grab(p, toward, toward || in->is_action_pressed("jump"))) {
 			return;
 		}
-		if (toward && find_trunk_grab(p, true)) {
+		if (cling && find_trunk_grab(p, true)) {
 			return;
 		}
 		float fx;
-		if (toward && find_climb_face(p, facing, fx)) {
+		if (cling && find_climb_face(p, facing, fx)) {
 			climb_on_trunk = false;
 			move_state = MOVE_CLIMB;
 			climb_side = facing;

@@ -8,12 +8,15 @@
 
 #include "fruit_tree.h"
 
+#include <limits>
+
 #include <string>
 #include <vector>
 
 namespace godot {
 
 class Parallax2D;
+class WaterFx;
 
 // Builds a level from an ASCII map (see game/levels/level1.txt):
 // terrain tiles + merged collision, props, and parallax scenery.
@@ -63,6 +66,15 @@ public:
 	const std::vector<FruitSpot> &get_fruit_spots() const { return fruit_spots; }
 	const std::vector<TreePlatform> &get_tree_platforms() const { return tree_platforms; }
 
+	// --- water ('~' cells, world coordinates) ---
+	// The water surface over x (it sits a little below the top of the first
+	// '~' cell, under the banks), or +inf where there is no water.
+	float water_surface(float x) const;
+	bool in_water(Vector2 p) const { return p.y > water_surface(p.x); }
+	// Disturb the surface at x: a ripple, plus droplets for strength > ~0.3 (0..1+).
+	void splash(Vector2 p, float strength);
+	static constexpr float WATER_DROP = 40.0f; // surface below the '~' cell's top
+
 protected:
 	static void _bind_methods() {}
 
@@ -86,6 +98,10 @@ private:
 	void build_props();
 	void build_background();
 	void build_trees();
+	void build_water();
+
+	std::vector<float> water_top; // per column, +inf if none
+	WaterFx *water_fx = nullptr;
 
 	std::vector<TreePlatform> tree_platforms;
 	std::vector<TreeTrunk> trunks;

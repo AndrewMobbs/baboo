@@ -124,7 +124,8 @@ void BaboonRig::update_pose(float dt) {
 	const Vector2 vel = body->get_velocity();
 	const bool climbing = body->move_state == Baboon::MOVE_CLIMB;
 	const bool mantling = body->move_state == Baboon::MOVE_MANTLE;
-	const bool ground = body->grounded || climbing || mantling;
+	const bool swimming = body->is_swimming();
+	const bool ground = body->grounded || climbing || mantling || swimming;
 	const float speed = climbing ? std::abs(vel.y) : std::abs(vel.x);
 	if (climbing) {
 		wall_side = body->climb_side;
@@ -133,6 +134,13 @@ void BaboonRig::update_pose(float dt) {
 	if (wallk < 0.001f) {
 		wallk = 0.0f;
 	}
+	swimk = damp(swimk, swimming ? 1.0f : 0.0f, swimming ? 9.0f : 12.0f, dt);
+	if (swimk < 0.001f) {
+		swimk = 0.0f;
+	}
+	sinkk = damp(sinkk, swimming && body->sinking ? 1.0f : 0.0f, 4.0f, dt);
+	// paddling: brisker when pushing along, frantic when going under
+	paddle = fract(paddle + dt * (1.3f + 1.2f * clamp01(std::abs(vel.x) / 110.0f) + 1.4f * sinkk));
 	mantle_w = damp(mantle_w, mantling ? 1.0f - smoothstep(0.80f, 1.0f, body->mantle_t) : 0.0f, mantling ? 30.0f : 20.0f, dt);
 
 	// --- facing turn: squash through zero width like a cartoon turnaround ---
@@ -167,7 +175,7 @@ void BaboonRig::update_pose(float dt) {
 		squash_v -= 4.5f; // stretch on takeoff
 		mouth = 0.6f;
 		Vector2 gp = get_global_position();
-		for (int i = 0; i < 5; i++) {
+		for (int i = 0; i < (swimk > 0.3f ? 0 : 5); i++) { // no dust off the water
 			float s = (i - 2) * 0.5f;
 			dust->emit(gp + Vector2(s * 20.0f - lvel.x * fsign * 0.03f, -4), Vector2(s * 60.0f, -20.0f), 7.0f, 0.45f);
 		}
@@ -221,7 +229,7 @@ void BaboonRig::update_pose(float dt) {
 	skid = damp(skid, body->skidding ? 1.0f : 0.0f, 14.0f, dt);
 	lean = damp(lean, Math::clamp(accel_s.x / 2500.0f, -1.0f, 1.0f) * (1.0f - wallk), 6.0f, dt);
 
-	const bool idle = ground && speed < 4.0f && body->move_input == 0.0f && !climbing && !mantling && !body->is_displaying();
+	const bool idle = ground && speed < 4.0f && body->move_input == 0.0f && !climbing && !mantling && !swimming && !body->is_displaying();
 	idle_time = idle ? idle_time + dt : 0.0f;
 	sit = damp(sit, idle_time > 2.2f ? 1.0f : 0.0f, idle_time > 2.2f ? 2.6f : 14.0f, dt);
 
@@ -304,6 +312,18 @@ void BaboonRig::update_pose(float dt) {
 	hip = lerpv(lerpv(g_hip, a_hip, air), s_hip, sit);
 	shoulder = lerpv(lerpv(g_sh, a_sh, air), s_sh, sit);
 
+	// swimming: flat in the water, back just awash, chin up; each stroke lifts
+	// the forequarters a touch. Going under: tipped up, scrabbling.
+	if (swimk > 0.0f) {
+		float stroke = std::sin(paddle * TAU * 2.0f);
+		Vector2 w_hip(-36.0f, -47.0f + stroke * 1.5f), w_sh(27.0f, -55.0f - stroke * 2.0f);
+		Vector2 k_hip(-22.0f, -30.0f), k_sh(22.0f, -70.0f);
+		w_hip = lerpv(w_hip, k_hip, sinkk);
+		w_sh = lerpv(w_sh, k_sh, sinkk);
+		hip = lerpv(hip, w_hip, swimk);
+		shoulder = lerpv(shoulder, w_sh, swimk);
+	}
+
 	// ledge pull-up: hands fixed on the edge; the body rises beside it (arms
 	// bent -> pressing straight), then rolls forward over it into a stand
 	if (mantle_w > 0.0f) {
@@ -371,6 +391,7 @@ void BaboonRig::update_pose(float dt) {
 			+ wallk * 1.0f // on a wall, look up the trunk rather than at the sky
 			- d_yawn * 0.55f - dsp * 0.08f + slap_lift * 0.15f; // display: head thrown up for the yawn
 	head_target = lerpf(head_target, -0.25f, mantle_w); // look over the edge
+	head_target -= swimk * (0.22f + 0.25f * sinkk);    // nose out of the water
 	spring(head_ang, head_ang_v, head_target, 3.0f, 0.6f, dt);
 
 	// --- face ---
@@ -381,7 +402,10 @@ void BaboonRig::update_pose(float dt) {
 	}
 	blink = Math::max(0.0f, blink - dt * 7.0f);
 	mouth = Math::max(0.0f, mouth - dt * 1.4f);
-	effort = damp(effort, Math::max(gait * amp, Math::max(mantle_w * 0.9f, wallk * amp * 0.5f)), 4.0f, dt);
+	effort = damp(effort, Math::max(Math::max(gait * amp, swimk * (0.55f + 0.45f * sinkk)), Math::max(mantle_w * 0.9f, wallk * amp * 0.5f)), 4.0f, dt);
+	if (sinkk > 0.3f) {
+		mouth = Math::max(mouth, 0.5f * sinkk);
+	}
 	brow = damp(brow, air * (vy_n < 0 ? 1.0f : 0.4f) + skid * 0.6f + mantle_w * 0.5f + d_flash * 1.7f + dsp * 0.3f, d_flash > 0.0f ? 20.0f : 8.0f, dt);
 	ear_twitch = Math::max(0.0f, ear_twitch - dt * 6.0f);
 	if (idle && std::fmod(t, 3.7f) < dt) {
@@ -467,6 +491,18 @@ void BaboonRig::solve_leg(Leg &leg, float dt) {
 		}
 	}
 
+	// swimming: dog paddle. Each paw circles forward, then down and back (the
+	// power stroke); diagonal pairs alternate, like the trot.
+	if (swimk > 0.0f) {
+		const bool first = leg.fore == leg.near_side; // near fore + far hind together
+		const float a = (paddle + (first ? 0.0f : 0.5f)) * TAU + (leg.fore ? 0.0f : 0.6f);
+		Vector2 c = leg.root + (leg.fore ? Vector2(5.0f, 31.0f) : Vector2(-12.0f, 33.0f));
+		Vector2 r = leg.fore ? Vector2(13.0f, 9.0f) : Vector2(13.0f, 8.0f);
+		Vector2 wc = c + Vector2(std::cos(a) * r.x, std::sin(a) * r.y) + Vector2(depth, depth);
+		contact = lerpv(contact, wc, swimk);
+		heel = lerpf(heel, leg.fore ? 0.35f : 0.7f, swimk);
+	}
+
 	// ledge pull-up (world space): hands grip the edge and walk on once over it;
 	// feet scrabble on the wall face (or kick below a platform), then step up
 	if (mantle_w > 0.0f) {
@@ -529,6 +565,13 @@ void BaboonRig::update_tail(float dt) {
 	// keep the drooping part hanging downwards when the body is upright
 	for (int i = 3; i < TAIL_N; i++) {
 		rest[i] += wallk * PI * 0.5f - mantle_w * pitch * 0.8f;
+	}
+	// swimming: the tail floats out behind, its tip curling down into the water
+	if (swimk > 0.0f) {
+		static const float swim_deg[TAIL_N] = { -165, -172, -178, -184, -190, -197, -204, -210, -215, -219, -222, -224, -225 };
+		for (int i = 0; i < TAIL_N; i++) {
+			rest[i] = lerpf(rest[i], swim_deg[i] * PI / 180.0f - pitch, swimk);
+		}
 	}
 	static const float sit_deg[TAIL_N] = { -200, -192, -184, -180, -178, -177, -176, -174, -170, -163, -152, -140, -128 };
 	for (int i = 0; i < TAIL_N; i++) {

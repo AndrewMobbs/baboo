@@ -76,7 +76,8 @@ at a time along the level's savannah-to-forest structure:
 
 - **Savannah:** lion, cheetah
 - **Forest / woodland, kopjes:** leopard, python
-- **Water** (anywhere): crocodile
+- **Water** (anywhere): crocodile. The cats don't swim, so a river is an
+  escape from them
 
 ## The animals
 
@@ -260,8 +261,28 @@ the lion through `BigCat` / `CatRig`, checked against photos):
 - **Barely leaves the water.** The danger is a fast, short ambush lunge from
   the bank, not a slow chase on land.
 - Tell: eyes and nostrils at the surface, or a V-shaped ripple.
-- To decide: is water swimmable (slow and exposed; real baboons swim
-  reluctantly) or simply deadly?
+- Crocodiles are a major threat. Swimming should still give a small chance
+  of escape after misjudging a jump into a pit.
+
+### Water and swimming (done, before the crocodile)
+
+- The pits are rivers: '~' cells fill their lower rows. The surface sits a
+  little below the banks, and the murky water is drawn in front of the
+  baboon, so it is half hidden.
+- **Baboons swim, slowly and reluctantly.** The baboon dog-paddles at about a
+  third of trotting speed, body flat with the head out. Swimming drains
+  energy (a full bar lasts about 5 s) with no regen in the water.
+- **Getting out:** jump hops up out of the water (a little energy). It reaches
+  a low bank directly, or a higher one by grabbing the ledge. Once out of the
+  water, a tall bank face can be clung to and climbed. No clinging to the
+  bank while still in the water.
+- **Out of energy, the baboon sinks.** Scrabbling, it goes under, and after
+  about 1.5 s it is back on the last ground it stood on, with a quarter of
+  the energy bar. Health is not touched (the crocodile will be what hurts).
+- **Big cats don't swim** (true of the African big cats; it's tigers that
+  take to water easily). A swimming baboon is out of their reach, so a river
+  is an escape from a cat. It waits on the bank, though, and sinking returns
+  you to that bank.
 
 ### Python (African rock python)
 
@@ -288,4 +309,4 @@ the lion through `BigCat` / `CatRig`, checked against photos):
    behaviour. This proves out the caught / health rules and the telegraphing.
    (Done: first pass, tuning values above.)
 3. Fierce display action (done), then the cheetah (done: the pure timing test).
-4. Leopard (done), then python, crocodile (with water).
+4. Leopard (done), then water and swimming (done), crocodile, python.

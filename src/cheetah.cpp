@@ -44,7 +44,7 @@ void Cheetah::think(float dt) {
 }
 
 bool Cheetah::reachable() const {
-	if (!target || !in_range(target->get_position().x, 100.0f)) {
+	if (!target || target->is_swimming() || !in_range(target->get_position().x, 100.0f)) {
 		return false;
 	}
 	return get_position().y - target->get_position().y < reach_height;
