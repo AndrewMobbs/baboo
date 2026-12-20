@@ -17,13 +17,21 @@
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/input_map.hpp>
 #include <godot_cpp/classes/label.hpp>
+#include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/core/math.hpp>
 
 using namespace godot;
 
+int Game::next_level = 0;
+
 namespace {
+String level_path(int n) {
+	return vformat("res://levels/level%d.txt", n);
+}
+
 const char *SKY_SHADER = R"(
 shader_type canvas_item;
 uniform float forest = 0.0;
@@ -59,12 +67,16 @@ void add_pad_axis(const char *action, JoyAxis a, float v) {
 
 void Game::setup_input() {
 	InputMap *im = InputMap::get_singleton();
-	const char *actions[] = { "move_left", "move_right", "move_up", "move_down", "jump", "respawn", "display" };
+	const char *actions[] = { "move_left", "move_right", "move_up", "move_down", "jump", "respawn", "display", "run" };
 	for (const char *a : actions) {
 		if (!im->has_action(a)) {
 			im->add_action(a, 0.25f);
 		}
 	}
+	// up/down on the stick climb, and down drops off a bough: only on a firm push,
+	// so a sloppy diagonal while running along a bough doesn't drop the baboon
+	im->action_set_deadzone("move_up", 0.5f);
+	im->action_set_deadzone("move_down", 0.5f);
 	add_key("move_left", KEY_LEFT);
 	add_key("move_left", KEY_A);
 	add_key("move_right", KEY_RIGHT);
@@ -86,7 +98,9 @@ void Game::setup_input() {
 	add_pad_axis("move_down", JOY_AXIS_LEFT_Y, 1.0f);
 	add_pad_button("move_up", JOY_BUTTON_DPAD_UP);
 	add_pad_button("move_down", JOY_BUTTON_DPAD_DOWN);
+	add_pad_button("jump", JOY_BUTTON_Y);
 	add_pad_button("jump", JOY_BUTTON_A);
+	add_pad_button("run", JOY_BUTTON_RIGHT_SHOULDER); // hold to gallop
 	add_pad_button("respawn", JOY_BUTTON_BACK);
 	add_pad_button("display", JOY_BUTTON_X);
 }
@@ -111,7 +125,8 @@ void Game::setup_hud() {
 	cl->set_layer(10);
 	add_child(cl);
 	Label *l = memnew(Label);
-	l->set_text(U"←/→ or A/D: trot    double-tap & hold: gallop    Space/W/↑: jump (hold for higher)    ↑/↓ on a wall: climb (Space: leap off)    Shift: fierce display    R: respawn");
+	l->set_text(U"←/→ or A/D: trot    double-tap & hold: gallop    Space/W/↑: jump (hold for higher)    ↑/↓ on a wall: climb (Space: leap off)    ↓ on a bough: drop    Shift: fierce display    R: respawn\n"
+				U"Pad: stick/D-pad: move    hold RB: gallop    Y or A: jump    X: fierce display    Back: respawn");
 	l->set_position(Vector2(24, 18));
 	l->add_theme_color_override("font_color", Color(1, 1, 1, 0.85f));
 	l->add_theme_color_override("font_outline_color", Color(0.1f, 0.07f, 0.03f, 0.8f));
@@ -135,7 +150,23 @@ void Game::_ready() {
 	level = memnew(Level);
 	level->set_name("Level");
 	add_child(level);
-	level->load("res://levels/level1.txt");
+	// which level: the one the last level ended into, else --level=<n>, else 1
+	{
+		PackedStringArray pre = OS::get_singleton()->get_cmdline_user_args();
+		for (int i = 0; i < pre.size(); i++) {
+			if (pre[i].begins_with("--level=")) {
+				level_num = Math::max(1, (int)pre[i].substr(8).to_int());
+			}
+		}
+		if (next_level > 0) {
+			level_num = next_level;
+		}
+		if (!FileAccess::file_exists(level_path(level_num))) {
+			level_num = 1;
+		}
+		last_level = !FileAccess::file_exists(level_path(level_num + 1));
+	}
+	level->load(level_path(level_num));
 
 	Vector2 spawn = level->get_spawn();
 	int lion_col = -1;
@@ -218,6 +249,16 @@ void Game::_ready() {
 			zoom = a.substr(7).to_float(); // < 1 zooms out (whole trees in view, for captures)
 		} else if (a.begins_with("--start=")) {
 			spawn = ground_at(a.substr(8).to_int());
+		} else if (a.begins_with("--at=")) {
+			// spawn at a pixel position, e.g. on a bough (a level testing aid)
+			PackedStringArray xy = a.substr(5).split(",");
+			if (xy.size() == 2) {
+				spawn = Vector2(xy[0].to_float(), xy[1].to_float());
+			}
+		} else if (a == "--player-log") {
+			player_log = true;
+		} else if (a.begins_with("--jump-at=")) {
+			demo_jump_at = a.substr(10).to_float();
 		}
 	}
 
@@ -366,6 +407,26 @@ void Game::_ready() {
 	fruit_set->setup(level->get_fruit_spots(), player);
 
 	setup_hud();
+	{
+		String t = level->get_title();
+		hud->show_banner(vformat("Level %d", level_num), t, String(), 2.6f);
+		UtilityFunctions::print("level ", level_num, " (", t, "): ", fruit_set->get_total(), " fruit");
+		if (OS::get_singleton()->get_cmdline_user_args().has("--dump-trees")) {
+			// design aid: where the climbable trees' trunks and boughs are
+			for (const TreePlatform &q : level->get_tree_platforms()) {
+				UtilityFunctions::print("tree ", q.tree, " bough side ", q.side, " x ", q.x0, "..", q.x1, " (cols ", q.x0 / Level::TILE, "..",
+						q.x1 / Level::TILE, ") top y ", q.y, " (", (level->get_height_px() - 192.0f - q.y), " px above the ground line)");
+			}
+		}
+	}
+	for (const String &a : OS::get_singleton()->get_cmdline_user_args()) {
+		// take all the fruit but the nearest few (default 1), to test the level's end
+		if (a == "--fruit-test") {
+			fruit_set->debug_take_all_but(1);
+		} else if (a.begins_with("--fruit-test=")) {
+			fruit_set->debug_take_all_but((int)a.substr(13).to_int());
+		}
+	}
 
 	if (demo && demo_name == "climb") {
 		// trot into the end wall, jump and cling, climb to the top, climb down, leap off
@@ -460,6 +521,24 @@ void Game::_ready() {
 		demo_steps = {
 			{ 0.5f, "move_right", true }, { 1.8f, "move_right", false },
 			{ 3.0f, "move_left", true }, { 3.4f, "move_left", false },
+		};
+	} else if (demo && demo_name == "bough") {
+		// trot right and jump at --jump-at (for testing leaps between boughs, with --at)
+		demo_steps = {
+			{ 0.3f, "move_right", true },
+			{ demo_jump_at, "jump", true }, { demo_jump_at + 0.3f, "jump", false },
+			{ demo_jump_at + 1.5f, "move_right", false },
+		};
+	} else if (demo && demo_name == "drop") {
+		// press down: on a bough (start there with --at), drop through it
+		demo_steps = {
+			{ 0.6f, "move_down", true }, { 0.75f, "move_down", false },
+		};
+	} else if (demo && demo_name == "run") {
+		// hold the run button (pad RB) and go right: a gallop without the double tap
+		demo_steps = {
+			{ 0.3f, "run", true }, { 0.3f, "move_right", true },
+			{ 2.3f, "run", false }, { 3.3f, "move_right", false },
 		};
 	} else if (demo && demo_name == "croc-bank") {
 		// trot to the edge of the river and stand there (use --start=190)
@@ -618,6 +697,15 @@ void Game::_process(double p_delta) {
 			}
 		}
 	}
+	if (player_log) {
+		player_log_t += (float)p_delta;
+		if (player_log_t >= 0.25f) {
+			player_log_t = 0.0f;
+			Vector2 p = player->get_global_position();
+			UtilityFunctions::print("baboon x ", (int)p.x, " y ", (int)p.y, " col ", (int)(p.x / Level::TILE), " state ", player->move_state,
+					player->is_on_floor() ? " floor" : "", " health ", player->health);
+		}
+	}
 	for (Lion *lion : lions) {
 		lion->look_at = player->get_global_position() + Vector2(0, -60);
 	}
@@ -640,6 +728,24 @@ void Game::_process(double p_delta) {
 			last_state = player->move_state;
 			last_sink = player->sinking;
 			UtilityFunctions::print("swim demo t ", demo_t, " state ", last_state, " sinking ", last_sink, " pos ", player->get_position(), " energy ", player->energy);
+		}
+	}
+	// --- the level ends when all the fruit is gathered ---
+	if (!level_done && fruit_set->all_collected()) {
+		level_done = true;
+		level_done_t = 0.0f;
+		player->hurt_timer = 1.0e6f; // safe now: nothing can touch the baboon
+		const String sub = vformat("All %d fruit gathered", fruit_set->get_total());
+		hud->show_banner(last_level ? String("You've finished the game!") : vformat("Level %d complete!", level_num), sub,
+				last_level ? String("Press Space to play again") : String("Press Space for the next level"), -1.0f, 1.2f);
+	}
+	if (level_done) {
+		level_done_t += (float)p_delta;
+		player->hurt_timer = 1.0e6f;
+		if (hud->banner_hint_shown() && Input::get_singleton()->is_action_just_pressed("jump")) {
+			next_level = last_level ? 1 : level_num + 1;
+			get_tree()->reload_current_scene(); // deferred by the engine to the end of the frame
+			return;
 		}
 	}
 	if (hurt_test && (hurt_test_t += (float)p_delta) >= 2.0f) {

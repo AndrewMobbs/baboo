@@ -123,8 +123,28 @@ void Baboon::update_gallop_input(float dt) {
 		}
 		held_dir = d;
 	}
+	// the run button (pad RB): gallop while it and a direction are held
+	if (Input::get_singleton()->is_action_pressed("run")) {
+		if (d != 0 && !run_spent && energy > 0.05f) {
+			galloping = true;
+			run_gallop = true;
+		} else if (d == 0 && run_gallop) {
+			galloping = false;
+			run_gallop = false;
+		}
+	} else {
+		if (run_gallop) {
+			galloping = false;
+			run_gallop = false;
+		}
+		run_spent = false;
+	}
 	if (energy <= 0.0f || move_state == MOVE_SWIM) {
+		if (run_gallop && energy <= 0.0f) {
+			run_spent = true;
+		}
 		galloping = false;
+		run_gallop = false;
 	}
 	if (move_state == MOVE_SWIM) { // treading water is hard work; no rest in it
 		energy = Math::max(0.0f, energy - swim_drain * dt);
@@ -650,8 +670,12 @@ void Baboon::_physics_process(double p_delta) {
 		swim_t += dt;
 		return;
 	}
-	// tree boughs (layer 2) are walkable except while climbing a trunk through them
-	set_collision_mask(move_state == MOVE_CLIMB && climb_on_trunk ? 1 : 3);
+	// tree boughs (layer 2) are walkable except while climbing a trunk through them,
+	// or dropping through one (until the feet are clear below it)
+	if (drop_y >= 0.0f && (move_state != MOVE_NORMAL || get_position().y > drop_y + 24.0f)) {
+		drop_y = -1.0f;
+	}
+	set_collision_mask((move_state == MOVE_CLIMB && climb_on_trunk) || drop_y >= 0.0f ? 1 : 3);
 	if (move_state == MOVE_CLIMB) {
 		if (climb_on_trunk) {
 			step_climb_trunk(dt);
@@ -733,6 +757,14 @@ void Baboon::_physics_process(double p_delta) {
 				set_position(get_position() + Vector2(0.0f, 2.0f)); // off the bough, onto the trunk
 			}
 			return;
+		}
+		if (on_tree && in->is_action_just_pressed("move_down") && !level->is_solid_cell((int)Math::floor(p.x / Level::TILE), (int)Math::floor((p.y + 2.0f) / Level::TILE))) {
+			// out on a bough: let go and drop through it
+			drop_y = p.y;
+			regrab_block = Math::max(regrab_block, 0.35f);
+			set_collision_mask(1);
+			set_position(p + Vector2(0.0f, 2.0f));
+			drop_count++;
 		}
 	}
 

@@ -104,6 +104,7 @@ public:
 	// Event counters (the rig runs at render rate, so events are latched).
 	int jump_count = 0;
 	int land_count = 0;
+	int drop_count = 0; // drops through a bough (down, out on a bough)
 	float last_land_speed = 0.0f;
 	Vector2 respawn_point;
 	bool sinking = false;  // out of energy in the water
@@ -150,6 +151,9 @@ private:
 	int held_dir = 0;       // direction currently held (-1, 0, 1)
 	int last_tap_dir = 0;   // direction of the last released tap
 	float since_release = 1.0f;
+	bool run_gallop = false; // galloping because the run button (pad RB) is held
+	bool run_spent = false;  // ran out of energy on the run button: release it to gallop again
+	float drop_y = -1.0f;    // dropping through the bough at this height (until clear of it)
 	// mantle path
 	Vector2 mantle_start, mantle_end;
 	float mantle_duration = 0.6f;

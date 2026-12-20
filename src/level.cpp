@@ -171,6 +171,8 @@ bool Level::load(const String &p_path) {
 			PackedStringArray parts = l.substr(1).strip_edges().split(" ", false);
 			if (parts.size() >= 2 && parts[0] == "forest") {
 				forest_col = parts[1].to_int();
+			} else if (parts.size() >= 2 && parts[0] == "title") {
+				title = l.substr(1).strip_edges().substr(5).strip_edges();
 			}
 			continue;
 		}

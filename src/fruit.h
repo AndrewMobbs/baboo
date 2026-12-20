@@ -23,6 +23,9 @@ public:
 	void setup(const std::vector<FruitSpot> &p_spots, Baboon *p_player);
 	int get_collected() const { return collected; }
 	int get_total() const { return (int)items.size(); }
+	bool all_collected() const { return !items.empty() && collected >= (int)items.size(); }
+	// Testing: take every prize except the `keep` nearest the baboon.
+	void debug_take_all_but(int keep);
 
 	// Draw one prize of `kind` centred at c (also used for the HUD icon).
 	static void draw_prize(CanvasItem *ci, Vector2 c, int kind, float scale, float glow);
@@ -82,7 +85,26 @@ private:
 	float energy_flash = 0.0f; // tried to display without enough energy
 	int seen_display_fails = 0;
 
+	// centre-screen banner: level title at the start, level complete at the end
+	String banner_title, banner_sub, banner_hint;
+	float banner_t = -1.0f;   // time shown, < 0 none
+	float banner_hold = 0.0f; // fades out after this long; < 0 stays
+	float banner_hint_at = 0.0f;
+
 	void draw_bar(Vector2 pos, float value, float lag, const Color &fill, const String &label, float flash);
+	void draw_banner();
+
+public:
+	// Show a banner. hold < 0: until replaced; the hint line appears after hint_at s.
+	void show_banner(const String &p_title, const String &p_sub, const String &p_hint, float p_hold, float p_hint_at = 0.0f) {
+		banner_title = p_title;
+		banner_sub = p_sub;
+		banner_hint = p_hint;
+		banner_hold = p_hold;
+		banner_hint_at = p_hint_at;
+		banner_t = 0.0f;
+	}
+	bool banner_hint_shown() const { return banner_t >= banner_hint_at; }
 };
 
 } // namespace godot

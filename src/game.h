@@ -47,7 +47,18 @@ class Crocodile;
 //                            --demo=croc-bank|croc-swim|croc-escape  (use with --start=190): stand at the
 //                              river's edge and get lunged at / jump in and dawdle (death roll) / jump in
 //                              short and swim hard for the far bank
+//                            --level=<n>  start on levels/level<n>.txt (default 1)
+//                            --fruit-test[=<n>]  take all the fruit but the <n> pieces nearest the start
+//                              (default 1; 0 ends the level at once), to test the level's end
+//                            --dump-trees  print the climbable trees' boughs (a level design aid)
+//                            --at=<x>,<y>  start the baboon at a pixel position (e.g. on a bough)
+//                            --player-log  print the baboon's position and state four times a second
+//                            --demo=bough  trot right, jump at --jump-at=<s> (default 0.8): with --at,
+//                              tests a leap between boughs
 //                            Without --lion/--lion-pace, lions start at the level's 'L' markers and hunt.
+//
+// A level ends when all its fruit is gathered: a banner, then Space (pad A)
+// goes on to the next level; after the last, back to level 1.
 class Game : public Node2D {
 	GDCLASS(Game, Node2D)
 
@@ -74,6 +85,12 @@ private:
 	std::vector<Leopard *> leopards;
 	std::vector<Crocodile *> crocs;
 	Ref<ShaderMaterial> sky_mat;
+	// levels
+	static int next_level;   // set when a level ends; the reloaded scene starts on it (0: from args)
+	int level_num = 1;
+	bool level_done = false;
+	float level_done_t = 0.0f;
+	bool last_level = false;
 	bool demo = false;
 	String demo_name;
 	bool closeup = false;
@@ -82,6 +99,9 @@ private:
 	float hurt_test_t = 0.0f;
 	int seen_respawns = 0;
 	float demo_t = 0.0f;
+	float demo_jump_at = 0.8f; // --jump-at, for the bough demo
+	bool player_log = false; // --player-log: print the baboon's position four times a second
+	float player_log_t = 0.0f;
 	size_t demo_i = 0;
 	std::vector<DemoStep> demo_steps;
 	// cheetah demos: the display is pressed on the cheetah's cue, not the clock

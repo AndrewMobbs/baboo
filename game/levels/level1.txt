@@ -1,4 +1,5 @@
 ; Baboo - level 1: savannah into forest
+; title Savannah into forest
 ; legend: # ground  = one-way platform  P player start  L lion (hunts its stretch of ground)  C cheetah  E leopard (lies up in the nearest tree)  ~ water (river in a pit)  N crocodile (in the river below)
 ;   T acacia  O baobab  K kopje  M termite mound  b bush  r rock
 ;   F forest tree  f fern  d forest bush  v hanging vine (from cell top)

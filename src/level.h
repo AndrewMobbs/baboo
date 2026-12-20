@@ -29,6 +29,8 @@ public:
 	bool load(const String &p_path);
 
 	Vector2 get_spawn() const { return spawn; }
+	// "; title <text>" in the map's header
+	String get_title() const { return title; }
 	// 'L' markers: where lions start (feet position)
 	const std::vector<Vector2> &get_lion_spawns() const { return lion_spawns; }
 	// 'C' markers: where cheetahs start (feet position)
@@ -86,6 +88,7 @@ protected:
 private:
 	int width = 0, height = 0;
 	int forest_col = 1 << 30;
+	String title;
 	std::vector<std::string> rows;
 	Vector2 spawn;
 	std::vector<Vector2> lion_spawns;

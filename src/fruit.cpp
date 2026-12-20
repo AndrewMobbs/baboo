@@ -6,6 +6,7 @@
 #include <godot_cpp/classes/theme_db.hpp>
 #include <godot_cpp/core/math.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 using namespace godot;
@@ -129,6 +130,25 @@ void FruitSet::setup(const std::vector<FruitSpot> &p_spots, Baboon *p_player) {
 	collected = 0;
 }
 
+void FruitSet::debug_take_all_but(int keep) {
+	if (!player) {
+		return;
+	}
+	const Vector2 b = player->get_global_position();
+	std::vector<size_t> order(items.size());
+	for (size_t i = 0; i < order.size(); i++) {
+		order[i] = i;
+	}
+	std::sort(order.begin(), order.end(), [&](size_t a, size_t c) { return items[a].pos.distance_to(b) < items[c].pos.distance_to(b); });
+	collected = 0;
+	for (size_t k = 0; k < order.size(); k++) {
+		Item &it = items[order[k]];
+		it.taken = (int)k >= keep;
+		it.taken_t = 10.0f; // long gone: no pop animation
+		collected += it.taken ? 1 : 0;
+	}
+}
+
 void FruitSet::_process(double p_delta) {
 	if (Engine::get_singleton()->is_editor_hint()) {
 		return;
@@ -210,6 +230,9 @@ void Hud::_process(double p_delta) {
 		shown = fruit->get_collected();
 	}
 	bump = Math::max(0.0f, bump - (float)p_delta * 4.0f);
+	if (banner_t >= 0.0f) {
+		banner_t += (float)p_delta;
+	}
 
 	if (player) {
 		const float dt = (float)p_delta;
@@ -285,4 +308,36 @@ void Hud::_draw() {
 	const float bw = 250.0f;
 	float tx = x + 2.0f + bw * player->display_cost;
 	draw_line(Vector2(tx, y + 34.0f + 64.0f), Vector2(tx, y + 34.0f + 64.0f + 18.0f), Color(0.1f, 0.07f, 0.03f, 0.7f), 2.0f);
+	draw_banner();
+}
+
+void Hud::draw_banner() {
+	if (banner_t < 0.0f) {
+		return;
+	}
+	float a = Math::min(1.0f, banner_t / 0.35f);
+	if (banner_hold >= 0.0f) {
+		a *= 1.0f - Math::clamp((banner_t - banner_hold) / 0.6f, 0.0f, 1.0f);
+	}
+	if (a <= 0.0f) {
+		return;
+	}
+	Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();
+	const float cx = 960.0f, cy = 430.0f;
+	const Color ink(1.0f, 0.97f, 0.88f, a), edge(0.1f, 0.07f, 0.03f, 0.85f * a);
+	draw_rect(Rect2(cx - 560.0f, cy - 105.0f, 1120.0f, banner_sub.is_empty() ? 150.0f : 230.0f), Color(0.08f, 0.06f, 0.03f, 0.55f * a));
+	auto line = [&](const String &s, float y, int size, const Color &c) {
+		Vector2 sz = font->get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size);
+		Vector2 p(cx - sz.x * 0.5f, y);
+		draw_string_outline(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 10, edge);
+		draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c);
+	};
+	line(banner_title, cy, 64, ink);
+	if (!banner_sub.is_empty()) {
+		line(banner_sub, cy + 62.0f, 34, ink);
+	}
+	if (!banner_hint.is_empty() && banner_t >= banner_hint_at) {
+		float p = 0.75f + 0.25f * std::sin(t * 4.0f);
+		line(banner_hint, cy + (banner_sub.is_empty() ? 62.0f : 112.0f), 28, Color(1.0f, 0.9f, 0.6f, a * p));
+	}
 }
