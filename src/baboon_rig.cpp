@@ -33,6 +33,7 @@ const Color C_EYE = hex(0xf0e4c4);
 const Color C_IRIS = hex(0xa86a1d);
 const Color C_PUPIL = hex(0x16100a);
 const Color C_MOUTH = hex(0x5b2324);
+const Color C_TOOTH = hex(0xf3ead2);
 const Color C_EAR_IN = hex(0x6d5a55);
 // Rump callosity pad. (Real adult males are dark grey here; the famous pink is
 // females in oestrus and infants. Cartoon licence.)
@@ -186,6 +187,30 @@ void BaboonRig::update_pose(float dt) {
 		}
 	}
 
+	// --- fierce display: gather, lunge and slap, eyebrow flash, canine yawn ---
+	{
+		const float u = body->display_t;
+		const bool on = u >= 0.0f;
+		auto win = [&](float a0, float a1, float b0, float b1) { return on ? smoothstep(a0, a1, u) * (1.0f - smoothstep(b0, b1, u)) : 0.0f; };
+		float hold = win(0.0f, 0.14f, 0.92f, 1.08f);
+		dsp = on ? hold : damp(dsp, 0.0f, 10.0f, dt); // broken off by a hit: ease out
+		d_gather = win(0.0f, 0.07f, 0.09f, 0.17f);
+		slap_lift = win(0.04f, 0.15f, 0.19f, 0.24f);
+		slap_fwd = on ? smoothstep(0.05f, 0.24f, u) * (1.0f - smoothstep(0.92f, 1.08f, u)) : damp(slap_fwd, 0.0f, 10.0f, dt);
+		d_flash = win(0.26f, 0.32f, 0.50f, 0.58f);
+		d_yawn = on ? smoothstep(0.42f, 0.56f, u) * (1.0f - smoothstep(0.95f, 1.06f, u)) : damp(d_yawn, 0.0f, 10.0f, dt);
+		if (on && u >= 0.24f && disp_prev < 0.24f) {
+			// the slap lands: dust off the ground ahead
+			Vector2 gp = get_global_position();
+			squash_v += 2.5f;
+			for (int i = 0; i < 6; i++) {
+				float s = (i - 2.5f) * 0.4f;
+				dust->emit(gp + Vector2(fsign * (44.0f + s * 14.0f), -3), Vector2(fsign * 40.0f + s * 70.0f, -40.0f - std::abs(s) * 10.0f), 7.0f, 0.45f);
+			}
+		}
+		disp_prev = u;
+	}
+
 	// --- blends ---
 	const float fwd = Math::max(lvel.x, 0.0f);
 	gait = damp(gait, smoothstep(340.0f, 540.0f, fwd), 5.0f, dt);
@@ -196,7 +221,7 @@ void BaboonRig::update_pose(float dt) {
 	skid = damp(skid, body->skidding ? 1.0f : 0.0f, 14.0f, dt);
 	lean = damp(lean, Math::clamp(accel_s.x / 2500.0f, -1.0f, 1.0f) * (1.0f - wallk), 6.0f, dt);
 
-	const bool idle = ground && speed < 4.0f && body->move_input == 0.0f && !climbing && !mantling;
+	const bool idle = ground && speed < 4.0f && body->move_input == 0.0f && !climbing && !mantling && !body->is_displaying();
 	idle_time = idle ? idle_time + dt : 0.0f;
 	sit = damp(sit, idle_time > 2.2f ? 1.0f : 0.0f, idle_time > 2.2f ? 2.6f : 14.0f, dt);
 
@@ -259,6 +284,11 @@ void BaboonRig::update_pose(float dt) {
 	// skid: lean back, brace
 	hip_y += skid * 6.0f;
 	sh_y -= skid * 7.0f;
+
+	// display: crouch to gather, then chest up and forward, standing tall
+	hip_y += d_gather * 6.0f - dsp * 2.0f;
+	sh_y += d_gather * 8.0f - dsp * 11.0f;
+	half_len += dsp * 2.0f;
 
 	Vector2 g_hip(-half_len, hip_y), g_sh(half_len, sh_y);
 
@@ -338,7 +368,8 @@ void BaboonRig::update_pose(float dt) {
 			+ 0.05f + gait * amp * 0.14f      // head lower when running
 			- air * (vy_n < 0 ? 0.25f : -0.15f) * std::abs(vy_n)
 			- sit * 0.12f + look - skid * 0.25f + lean * 0.10f
-			+ wallk * 1.0f; // on a wall, look up the trunk rather than at the sky
+			+ wallk * 1.0f // on a wall, look up the trunk rather than at the sky
+			- d_yawn * 0.55f - dsp * 0.08f + slap_lift * 0.15f; // display: head thrown up for the yawn
 	head_target = lerpf(head_target, -0.25f, mantle_w); // look over the edge
 	spring(head_ang, head_ang_v, head_target, 3.0f, 0.6f, dt);
 
@@ -351,7 +382,7 @@ void BaboonRig::update_pose(float dt) {
 	blink = Math::max(0.0f, blink - dt * 7.0f);
 	mouth = Math::max(0.0f, mouth - dt * 1.4f);
 	effort = damp(effort, Math::max(gait * amp, Math::max(mantle_w * 0.9f, wallk * amp * 0.5f)), 4.0f, dt);
-	brow = damp(brow, air * (vy_n < 0 ? 1.0f : 0.4f) + skid * 0.6f + mantle_w * 0.5f, 8.0f, dt);
+	brow = damp(brow, air * (vy_n < 0 ? 1.0f : 0.4f) + skid * 0.6f + mantle_w * 0.5f + d_flash * 1.7f + dsp * 0.3f, d_flash > 0.0f ? 20.0f : 8.0f, dt);
 	ear_twitch = Math::max(0.0f, ear_twitch - dt * 6.0f);
 	if (idle && std::fmod(t, 3.7f) < dt) {
 		ear_twitch = 1.0f;
@@ -413,6 +444,28 @@ void BaboonRig::solve_leg(Leg &leg, float dt) {
 
 	Vector2 contact = lerpv(lerpv(g_contact, a_contact, air), s_contact, sit);
 	heel = lerpf(lerpf(heel, leg.fore ? 0.5f : 0.9f, air), leg.fore ? 0.0f : 0.1f, sit);
+
+	// display: hands planted forward (the near one raised and slapped down), feet set
+	{
+		float w = Math::max(dsp, slap_fwd) * (1.0f - air);
+		if (w > 0.001f) {
+			Vector2 dc;
+			float dh;
+			if (leg.fore) {
+				dc = Vector2(neutral + (leg.near_side ? 16.0f : 8.0f) * slap_fwd, 0.0f);
+				dh = 0.1f;
+				if (leg.near_side) {
+					dc += Vector2(6.0f, -26.0f) * slap_lift;
+					dh += slap_lift * 0.7f;
+				}
+			} else {
+				dc = Vector2(neutral - 4.0f, 0.0f);
+				dh = 0.35f;
+			}
+			contact = lerpv(contact, dc, w);
+			heel = lerpf(heel, dh, w);
+		}
+	}
 
 	// ledge pull-up (world space): hands grip the edge and walk on once over it;
 	// feet scrabble on the wall face (or kick below a platform), then step up
@@ -699,9 +752,10 @@ void BaboonRig::draw_mane() {
 		}
 		band.push_back(base - n * 7.0f);
 		Vector2 back(n.y, -n.x); // towards the tail
-		float len = 7.0f + 11.0f * std::sin(PI * Math::min(u * 1.1f, 1.0f)) + (k % 2) * 3.0f;
+		float len = (7.0f + 11.0f * std::sin(PI * Math::min(u * 1.1f, 1.0f)) + (k % 2) * 3.0f) * (1.0f + 0.35f * dsp);
 		float wav = std::sin(t * 4.0f + k * 0.8f) * amp * gait * 2.5f + std::sin(t * 1.3f + k) * 0.6f;
-		Vector2 tip = base + n * (len * 0.6f + wav) + back * (len * (0.9f + 0.4f * gait * amp));
+		// display: the mane bristles, standing up off the shoulders
+		Vector2 tip = base + n * (len * (0.6f + 0.5f * dsp) + wav) + back * (len * (0.9f + 0.4f * gait * amp) * (1.0f - 0.35f * dsp));
 		PackedVector2Array tf;
 		Vector2 b0 = base - back * 5.5f, b1 = base + back * 5.5f;
 		tf.push_back(b0);
@@ -824,7 +878,7 @@ void BaboonRig::draw_head() {
 	// behind the eye (as in real olive baboons).
 
 	// ear: small, sitting high at the back of the crown fur
-	float et = ear_twitch * std::sin(ear_twitch * 20.0f) * 0.4f + effort * 0.3f;
+	float et = ear_twitch * std::sin(ear_twitch * 20.0f) * 0.4f + effort * 0.3f + dsp * 0.5f;
 	draw_shape(ellipse(P(-6, -20), 4.2f, 5.8f, -0.5f - et, 14), C_SKIN, 1.6f);
 	safe_fill(this, ellipse(P(-5.6f, -19.6f), 1.9f, 3.3f, -0.5f - et, 10), C_EAR_IN);
 
@@ -837,7 +891,7 @@ void BaboonRig::draw_head() {
 	draw_outline_masked(hood, { &mane_local }, 2.0f);
 
 	// lower jaw (rotates open)
-	float jaw = mouth * 0.4f + effort * 0.07f;
+	float jaw = mouth * 0.4f + effort * 0.07f + d_yawn * 0.8f; // the canine yawn: wide
 	Vector2 hinge = P(14, 6);
 	auto J = [&](float x, float y) { return hinge + rot(P(x, y) - hinge, jaw); };
 	if (jaw > 0.02f) {
@@ -867,6 +921,12 @@ void BaboonRig::draw_head() {
 	if (jaw <= 0.02f) {
 		draw_polyline(poly({ P(16, 6.0f), P(27, 6.3f), P(39, 4.6f) }), C_OUTLINE, 1.6f, true);
 	}
+	// canines bared in the display yawn (a male baboon's are longer than a lion's)
+	if (d_yawn > 0.05f) {
+		float k = Math::min(1.0f, d_yawn * 1.5f);
+		draw_shape(poly({ P(28.5f, 4.8f), P(33.5f, 4.4f), P(30.5f, 4.8f + 10.0f * k) }), C_TOOTH, 1.2f);
+		draw_shape(poly({ J(29.0f, 8.0f), J(33.0f, 7.8f), J(31.5f, 8.0f - 7.0f * k) }), C_TOOTH, 1.2f);
+	}
 
 	// cheek fur (lighter), sweeping forward under the eye onto the side of the
 	// muzzle and back to the jaw: frames the face
@@ -890,6 +950,7 @@ void BaboonRig::draw_head() {
 	draw_circle(ic + Vector2(0.4f, 0), 1.8f, C_PUPIL, true, -1.0f, true);
 	draw_circle(ic + Vector2(1.1f, -1.2f), 0.9f, Color(1, 1, 1, 0.95f), true, -1.0f, true);
 	float lid = Math::clamp(0.30f - brow * 0.25f + effort * 0.10f + (blink > 0 ? std::sin(blink * PI) : 0.0f) * 0.9f, 0.0f, 1.0f);
+	lid = lerpf(lid, 0.92f, d_flash); // eyebrow flash: the pale upper lids shown
 	if (lid > 0.02f) {
 		float ly = ec.y - ery + lid * 2.0f * ery;
 		PackedVector2Array lp;

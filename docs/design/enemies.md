@@ -48,6 +48,21 @@ To stop it being spammed, the display **costs gallop energy** (and/or has a
 cooldown): you can't sprint and display on the same breath. Only some
 enemies respect it, so spending energy on it is a real decision.
 
+**As built** (Shift, or X on a pad):
+
+- Costs a quarter of the energy bar (the HUD bar, now labelled "energy",
+  has a tick at the cost). Not enough energy: nothing happens and the bar
+  flashes.
+- Plays for 1.1 s while the baboon holds its ground (input ignored), then
+  a 1 s cool-off before the next. Only when standing: on the ground or a
+  bough, not climbing or in the air. A hit breaks it off.
+- Sequence: a quick gather, a short lunge with one hand raised and slapped
+  down (dust), the eyebrow flash (brows up, pale lids shown), then the
+  canine yawn with the head thrown up; the shoulder mane bristles
+  throughout.
+- Enemies read `Baboon::display_threat()`: 1 from the slap to the end of
+  the yawn (0.22-1.0 s), the window a timed scare has to land in. The lion
+  ignores it, as designed: displaying at a lion only holds you still.
 ## Readability
 
 Enemy state matters more than enemy AI. Every enemy shows clear,
@@ -181,5 +196,5 @@ at a time along the level's savannah-to-forest structure:
 2. Lion: creature design and procedural animation, then the "get to a tree"
    behaviour. This proves out the caught / health rules and the telegraphing.
    (Done: first pass, tuning values above.)
-3. Fierce display action, then the cheetah (the pure timing test).
+3. Fierce display action (done), then the cheetah (the pure timing test).
 4. Leopard, python, crocodile (with water).

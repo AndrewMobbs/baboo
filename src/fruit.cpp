@@ -219,6 +219,11 @@ void Hud::_process(double p_delta) {
 			lag_hold = 0.6f;
 		}
 		hit_flash = Math::max(0.0f, hit_flash - dt * 3.0f);
+		if (player->display_fail_count != seen_display_fails) {
+			seen_display_fails = player->display_fail_count;
+			energy_flash = 1.0f;
+		}
+		energy_flash = Math::max(0.0f, energy_flash - dt * 3.0f);
 		if (player->health >= health_lag) {
 			health_lag = player->health; // healing (or a respawn) shows at once
 		} else if ((lag_hold -= dt) <= 0.0f) {
@@ -275,5 +280,9 @@ void Hud::_draw() {
 	if (e < 0.15f) {
 		fill = fill.lerp(Color(1, 1, 1), 0.3f + 0.3f * std::sin(t * 12.0f));
 	}
-	draw_bar(Vector2(x + 2.0f, y + 34.0f + 64.0f), e, e, fill, "gallop", 0.0f);
+	draw_bar(Vector2(x + 2.0f, y + 34.0f + 64.0f), e, e, fill, "energy", energy_flash);
+	// tick at the display's cost: below it there isn't enough for one
+	const float bw = 250.0f;
+	float tx = x + 2.0f + bw * player->display_cost;
+	draw_line(Vector2(tx, y + 34.0f + 64.0f), Vector2(tx, y + 34.0f + 64.0f + 18.0f), Color(0.1f, 0.07f, 0.03f, 0.7f), 2.0f);
 }

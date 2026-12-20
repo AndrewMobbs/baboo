@@ -107,6 +107,10 @@ private:
 	float brow = 0.0f;
 	float effort = 0.0f;
 	float ear_twitch = 0.0f;
+	// fierce display: hold envelope, paw raised / forward for the slap,
+	// eyebrow flash, canine yawn, the gather before the lunge
+	float dsp = 0.0f, slap_lift = 0.0f, slap_fwd = 0.0f, d_flash = 0.0f, d_yawn = 0.0f, d_gather = 0.0f;
+	float disp_prev = -1.0f;
 
 	int seen_jumps = 0, seen_lands = 0;
 	float step_dust_phase = 0.0f;

@@ -56,7 +56,7 @@ void add_pad_axis(const char *action, JoyAxis a, float v) {
 
 void Game::setup_input() {
 	InputMap *im = InputMap::get_singleton();
-	const char *actions[] = { "move_left", "move_right", "move_up", "move_down", "jump", "respawn" };
+	const char *actions[] = { "move_left", "move_right", "move_up", "move_down", "jump", "respawn", "display" };
 	for (const char *a : actions) {
 		if (!im->has_action(a)) {
 			im->add_action(a, 0.25f);
@@ -74,6 +74,7 @@ void Game::setup_input() {
 	add_key("move_down", KEY_DOWN);
 	add_key("move_down", KEY_S);
 	add_key("respawn", KEY_R);
+	add_key("display", KEY_SHIFT);
 	add_pad_axis("move_left", JOY_AXIS_LEFT_X, -1.0f);
 	add_pad_axis("move_right", JOY_AXIS_LEFT_X, 1.0f);
 	add_pad_button("move_left", JOY_BUTTON_DPAD_LEFT);
@@ -84,6 +85,7 @@ void Game::setup_input() {
 	add_pad_button("move_down", JOY_BUTTON_DPAD_DOWN);
 	add_pad_button("jump", JOY_BUTTON_A);
 	add_pad_button("respawn", JOY_BUTTON_BACK);
+	add_pad_button("display", JOY_BUTTON_X);
 }
 
 void Game::setup_sky() {
@@ -106,7 +108,7 @@ void Game::setup_hud() {
 	cl->set_layer(10);
 	add_child(cl);
 	Label *l = memnew(Label);
-	l->set_text(U"←/→ or A/D: trot    double-tap & hold: gallop    Space/W/↑: jump (hold for higher)    ↑/↓ on a wall: climb (Space: leap off)    R: respawn");
+	l->set_text(U"←/→ or A/D: trot    double-tap & hold: gallop    Space/W/↑: jump (hold for higher)    ↑/↓ on a wall: climb (Space: leap off)    Shift: fierce display    R: respawn");
 	l->set_position(Vector2(24, 18));
 	l->add_theme_color_override("font_color", Color(1, 1, 1, 0.85f));
 	l->add_theme_color_override("font_outline_color", Color(0.1f, 0.07f, 0.03f, 0.8f));
@@ -297,6 +299,19 @@ void Game::_ready() {
 			{ 0.5f, "move_right", true }, { 3.9f, "move_right", false },
 			{ 9.4f, "move_up", true }, { 9.4f, "jump", true }, { 9.5f, "jump", false },
 			{ 12.5f, "move_up", false },
+		};
+	} else if (demo && demo_name == "display") {
+		// fierce displays: one, a press during its cool-off (ignored), more until
+		// the energy runs out, then a trot and one more try (too little energy: the
+		// bar flashes)
+		demo_steps = {
+			{ 1.0f, "display", true }, { 1.1f, "display", false },
+			{ 2.3f, "display", true }, { 2.4f, "display", false },
+			{ 3.2f, "display", true }, { 3.3f, "display", false },
+			{ 5.4f, "display", true }, { 5.5f, "display", false },
+			{ 7.6f, "display", true }, { 7.7f, "display", false },
+			{ 9.8f, "display", true }, { 9.9f, "display", false },
+			{ 11.0f, "move_right", true }, { 11.5f, "move_right", false }, { 12.1f, "display", true }, { 12.2f, "display", false },
 		};
 	} else if (demo && demo_name == "edge") {
 		// trot to the drop at the end of a block and stop overhanging it (use --start=53)

@@ -79,6 +79,8 @@ private:
 	float lag_hold = 0.0f;
 	float hit_flash = 0.0f;
 	int seen_hurts = 0;
+	float energy_flash = 0.0f; // tried to display without enough energy
+	int seen_display_fails = 0;
 
 	void draw_bar(Vector2 pos, float value, float lag, const Color &fill, const String &label, float flash);
 };

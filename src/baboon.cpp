@@ -63,6 +63,7 @@ void Baboon::respawn() {
 	set_velocity(Vector2());
 	reset_physics_interpolation();
 	stun_timer = 0.0f;
+	display_t = -1.0f;
 	respawn_count++;
 }
 
@@ -75,6 +76,7 @@ void Baboon::knockback(Vector2 v, float stun) {
 	galloping = false;
 	balancing = false;
 	jumping = false;
+	display_t = -1.0f; // a hit breaks off a display
 	buffer_timer = 0.0f;
 	coyote_timer = 0.0f;
 	set_velocity(v);
@@ -488,12 +490,37 @@ void Baboon::_physics_process(double p_delta) {
 	update_gallop_input(dt);
 	regrab_block = Math::max(0.0f, regrab_block - dt);
 	hurt_timer = Math::max(0.0f, hurt_timer - dt);
-	const bool stunned = stun_timer > 0.0f;
 	stun_timer = Math::max(0.0f, stun_timer - dt);
+	display_cool = Math::max(0.0f, display_cool - dt);
+	float display_prev = display_t;
+	if (display_t >= 0.0f) {
+		display_t += dt;
+		if (display_t >= display_time || move_state != MOVE_NORMAL) {
+			display_t = -1.0f;
+			display_cool = display_cooldown;
+		}
+	}
+	// Fierce display: standing (ground or a bough), not mid-action.
+	if (in->is_action_just_pressed("display") && display_t < 0.0f && display_cool <= 0.0f && stun_timer <= 0.0f
+			&& move_state == MOVE_NORMAL && is_on_floor()) {
+		if (energy + 1e-4f >= display_cost) {
+			energy = Math::max(0.0f, energy - display_cost);
+			display_t = 0.0f;
+			display_prev = -1.0f;
+			display_count++;
+		} else {
+			display_fail_count++;
+		}
+	}
+	// stunned by a hit, or committed to a display: input ignored
+	const bool stunned = stun_timer > 0.0f || display_t >= 0.0f;
 	if (stunned) {
 		move_input = 0.0f;
 		galloping = false;
 	}
+	// the display's short lunge into the ground slap
+	const float lunge_at = 0.12f;
+	const bool lunge_now = display_t >= lunge_at && display_prev < lunge_at;
 
 	if (move_state == MOVE_MANTLE) {
 		step_mantle(dt);
@@ -512,6 +539,9 @@ void Baboon::_physics_process(double p_delta) {
 
 	Vector2 v = get_velocity();
 	const bool on_floor = is_on_floor();
+	if (lunge_now) {
+		v.x = facing * 300.0f;
+	}
 
 	// --- balance: stopped with paws over the edge? shuffle onto the ground ---
 	if (on_floor && move_input == 0.0f && level) {

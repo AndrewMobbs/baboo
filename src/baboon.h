@@ -46,6 +46,12 @@ public:
 	float gallop_regen = 0.03f;  // per second otherwise
 	// Health (0..1): each attack takes a chunk; not shown on the baboon, HUD only.
 	float hurt_invuln = 1.2f; // seconds of immunity after a hit
+	// Fierce display (threat): canine yawn, eyebrow flash, ground slap. Costs
+	// energy, holds the baboon in place while it plays, then a short cool-off.
+	float display_cost = 0.25f;     // of the energy bar
+	float display_time = 1.1f;     // how long it plays
+	float display_cooldown = 1.0f;  // after it ends, before the next
+	float display_threat_from = 0.22f, display_threat_to = 1.0f; // the part that scares
 	// climbing
 	float climb_up_speed = 170.0f;
 	float climb_down_speed = 240.0f;
@@ -69,6 +75,10 @@ public:
 	int hurt_count = 0;      // latched event counter, like jump_count
 	float stun_timer = 0.0f; // > 0 while knocked back: input ignored
 	int respawn_count = 0;   // so pursuers can tell the baboon was reset
+	float display_t = -1.0f; // time into the display, < 0 when not displaying
+	float display_cool = 0.0f;
+	int display_count = 0;      // latched: displays started
+	int display_fail_count = 0; // latched: tried without enough energy (HUD flash)
 	bool skidding = false;
 	bool balancing = false;  // shuffling back from an edge to stand on all fours
 	bool grounded = true;
@@ -94,6 +104,10 @@ public:
 	bool hurt(float amount);
 	// Throw the baboon (off a wall or trunk too) and ignore input briefly.
 	void knockback(Vector2 v, float stun = 0.35f);
+	bool is_displaying() const { return display_t >= 0.0f; }
+	// 1 while the display is at its fiercest (slap through the canine yawn):
+	// the window enemies that can be scared react to. 0 otherwise.
+	float display_threat() const { return display_t >= display_threat_from && display_t <= display_threat_to ? 1.0f : 0.0f; }
 
 	void _ready() override;
 	void _physics_process(double p_delta) override;
