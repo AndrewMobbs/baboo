@@ -126,6 +126,8 @@ bool Level::load(const String &p_path) {
 				spawn = Vector2((x + 0.5f) * TILE, (y + 1) * TILE);
 			} else if (at(x, y) == 'L') {
 				lion_spawns.push_back(Vector2((x + 0.5f) * TILE, (y + 1) * TILE - 1.0f));
+			} else if (at(x, y) == 'C') {
+				cheetah_spawns.push_back(Vector2((x + 0.5f) * TILE, (y + 1) * TILE - 1.0f));
 			}
 		}
 	}

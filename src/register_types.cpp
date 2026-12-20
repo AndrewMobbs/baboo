@@ -9,6 +9,10 @@
 
 #include "baboon.h"
 #include "baboon_rig.h"
+#include "cheetah.h"
+#include "cheetah_rig.h"
+#include "big_cat.h"
+#include "cat_rig.h"
 #include "follow_camera.h"
 #include "fruit.h"
 #include "fruit_tree.h"
@@ -39,8 +43,12 @@ static void initialize_baboo(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(FruitSet);
 	GDREGISTER_CLASS(Hud);
 	GDREGISTER_CLASS(Level);
+	GDREGISTER_CLASS(CatRig);
 	GDREGISTER_CLASS(LionRig);
+	GDREGISTER_CLASS(BigCat);
 	GDREGISTER_CLASS(Lion);
+	GDREGISTER_CLASS(CheetahRig);
+	GDREGISTER_CLASS(Cheetah);
 	GDREGISTER_CLASS(Game);
 }
 

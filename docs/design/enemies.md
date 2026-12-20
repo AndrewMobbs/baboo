@@ -168,6 +168,48 @@ termite mounds only. Crossing it at a gallop takes ~7 s and most of the
 energy bar, so running is not an answer in the middle of it; the pits only
 help near the ends.
 
+**Visual design** (`src/cheetah_rig.cpp`; the body and gaits are shared with
+the lion through `BigCat` / `CatRig`, checked against photos):
+
+- About two thirds of the lion's height: ~0.8 m at the shoulder, with long,
+  thin legs, a level back, a deep chest over a greyhound waist, and a small,
+  round head on a slim neck, carried low.
+- Golden coat with solid black spots (not rosettes) spaced about their own
+  width apart over the body, legs, shoulder, thigh and neck; cream belly; a
+  white throat, chin and muzzle; bold black tear marks from the eye to the
+  mouth corner; small, wide-set ears with black backs.
+- Long tail, hanging low with an upturned tip: spotted near the root, black
+  rings in the last third, white tip.
+- Gallop with a longer stride and more spine flex than the lion. Poses: lying
+  on watch, the stalking crouch, the set (haunches gathered, tail tip
+  twitching), panting, a hiss with ears flat, and a bolt with the tail low.
+
+**Behaviour** (`src/cheetah.cpp`, placed with `C` in the level map):
+
+- Lies on watch in the middle of the plain. Notices the baboon within
+  ~1,100 px, stares (~0.6 s), then stalks low and slow.
+- Within ~500 px it stops and **sets** for 0.8 s: the tell, and the window. If
+  the baboon bolts it launches almost at once (0.3 s).
+- Sprints at 1,050 px/s (the baboon gallops at 600) for up to 4 s. A swipe
+  that trips the prey does 0.25 with knockback; then it snarls for ~0.9 s and,
+  if it still has the legs, sets again: another chance to scare it.
+- **The display**, at its fiercest (0.22-1.0 s into the display) and facing
+  it from within ~900 px:
+  - during the set, or the first 0.35 s of the sprint: it hisses, bolts for
+    the far end of its range (leaping the pit) and is gone for good;
+  - while it's only stalking (too early): it hesitates ~1.6 s, ears back, then
+    carries on;
+  - later in the sprint (too late): no effect.
+  In practice, press display from just before it sets to about a second
+  into the set.
+- **How it plays** (confirmed in playtesting): the way to beat it is to walk
+  up to it boldly and display as it sets. Hesitate and it gets you: from
+  ~850 px the sprint arrives in under a second, too fast to start a display
+  once it has launched. Boldness wins, as with real baboons.
+- A spent sprint leaves it lying down panting for ~6 s; then it backs off and
+  stalks again. Out of reach (outside its range) for half a second, it watches
+  the edge, then goes home.
+
 ### Crocodile
 
 - Pits become rivers and ponds.
@@ -203,5 +245,5 @@ help near the ends.
 2. Lion: creature design and procedural animation, then the "get to a tree"
    behaviour. This proves out the caught / health rules and the telegraphing.
    (Done: first pass, tuning values above.)
-3. Fierce display action (done), then the cheetah (the pure timing test).
+3. Fierce display action (done), then the cheetah (done: the pure timing test).
 4. Leopard, python, crocodile (with water).

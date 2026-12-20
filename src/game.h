@@ -13,6 +13,7 @@ class Level;
 class FruitSet;
 class Hud;
 class Lion;
+class Cheetah;
 
 // Root node: sets up input, builds the level, spawns the player and camera.
 // Command-line (after `--`): --demo[=climb|ledge]  runs a scripted input sequence (for capture)
@@ -22,6 +23,13 @@ class Lion;
 //                            --lion-pace[=<tile column>]  a lion pacing back and forth (no interaction)
 //                            --watch=lion  centre the camera on the (first) lion
 //                            --no-lions  leave out the level's hunting lions
+//                            --cheetah[=<tile column>]  a cheetah looping through its gaits and poses
+//                            --no-cheetahs  leave out the level's cheetahs
+//                            --cheetah-log  print the cheetahs' state changes
+//                            --watch=cheetah  centre the camera on the (first) cheetah
+//                            --demo=cheetah-scare|cheetah-early|cheetah-late|cheetah-run  walk onto the
+//                              plain (use --start=140) and display as it sets / while it stalks / once
+//                              it's sprinting, or try to outrun it
 //                            Without --lion/--lion-pace, lions start at the level's 'L' markers and hunt.
 class Game : public Node2D {
 	GDCLASS(Game, Node2D)
@@ -45,6 +53,7 @@ private:
 	FruitSet *fruit_set = nullptr;
 	Hud *hud = nullptr;
 	std::vector<Lion *> lions;
+	std::vector<Cheetah *> cheetahs;
 	Ref<ShaderMaterial> sky_mat;
 	bool demo = false;
 	String demo_name;
@@ -56,7 +65,12 @@ private:
 	float demo_t = 0.0f;
 	size_t demo_i = 0;
 	std::vector<DemoStep> demo_steps;
+	// cheetah demos: the display is pressed on the cheetah's cue, not the clock
+	int demo_ck_ai = -1;      // the first cheetah's state last frame
+	float demo_ck_t = 0.0f;   // time in that state
+	bool demo_ck_done = false;
 
+	void step_cheetah_demo(float dt);
 	void setup_input();
 	void setup_sky();
 	void setup_hud();

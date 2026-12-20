@@ -4,6 +4,7 @@
 #include "fruit.h"
 #include "level.h"
 #include "lion.h"
+#include "cheetah.h"
 
 #include <godot_cpp/classes/canvas_layer.hpp>
 #include <godot_cpp/classes/color_rect.hpp>
@@ -140,6 +141,8 @@ void Game::_ready() {
 	bool lion_pace = false;
 	bool no_lions = false;
 	bool lion_log = false;
+	int cheetah_col = -1;
+	bool no_cheetahs = false, cheetah_log = false, watch_cheetah = false;
 	auto ground_at = [&](int col) {
 		int row = 0; // the first ground in that column
 		while (row < level->get_height_px() / Level::TILE && !level->is_solid_cell(col, row)) {
@@ -165,6 +168,16 @@ void Game::_ready() {
 		} else if (a.begins_with("--lion-pace=")) {
 			lion_col = a.substr(12).to_int();
 			lion_pace = true;
+		} else if (a == "--cheetah") {
+			cheetah_col = 0;
+		} else if (a.begins_with("--cheetah=")) {
+			cheetah_col = a.substr(10).to_int();
+		} else if (a == "--no-cheetahs") {
+			no_cheetahs = true;
+		} else if (a == "--cheetah-log") {
+			cheetah_log = true;
+		} else if (a == "--watch=cheetah") {
+			watch_cheetah = true;
 		} else if (a == "--lion-log") {
 			lion_log = true;
 		} else if (a == "--no-lions") {
@@ -237,6 +250,31 @@ void Game::_ready() {
 	}
 	if (watch_lion && !lions.empty()) {
 		camera->watch = lions[0];
+	}
+
+	auto add_cheetah = [&](Vector2 at) {
+		Cheetah *c = memnew(Cheetah);
+		c->set_name("Cheetah");
+		c->set_position(at);
+		c->set_level(level);
+		c->set_z_index(1);
+		c->has_look = true;
+		add_child(c);
+		cheetahs.push_back(c);
+		return c;
+	};
+	if (cheetah_col >= 0) {
+		// a demonstration cheetah looping through its gaits and poses
+		add_cheetah(ground_at(cheetah_col > 0 ? cheetah_col : Level::cell_of(spawn.x) + 3))->showcase = true;
+	} else if (!no_cheetahs) {
+		for (const Vector2 &p : level->get_cheetah_spawns()) {
+			Cheetah *c = add_cheetah(p);
+			c->set_target(player);
+			c->log_ai = cheetah_log;
+		}
+	}
+	if (watch_cheetah && !cheetahs.empty()) {
+		camera->watch = cheetahs[0];
 	}
 
 	fruit_set = memnew(FruitSet);
@@ -325,6 +363,9 @@ void Game::_ready() {
 			{ 1.45f, "jump", true }, { 1.52f, "jump", false },
 			{ 3.2f, "move_right", false },
 		};
+	} else if (demo && demo_name.begins_with("cheetah")) {
+		// cheetah demos script themselves from the cheetah's state (step_cheetah_demo)
+		demo_steps = {};
 	} else if (demo) {
 		// idle (sits), trot, trot jump, double-tap gallop, gallop jump, skid-turn, gallop again
 		demo_steps = {
@@ -338,6 +379,48 @@ void Game::_ready() {
 			{ 15.0f, "jump", true }, { 15.5f, "jump", false },
 			{ 17.0f, "move_right", false },
 		};
+	}
+}
+
+// Cheetah demos react to the first cheetah's state, so the timing holds
+// whatever path the hunt takes: walk right onto the plain until it notices,
+// then display on its cue (or run for it).
+void Game::step_cheetah_demo(float dt) {
+	Input *in = Input::get_singleton();
+	const Cheetah *c = cheetahs[0];
+	if (c->ai != demo_ck_ai) {
+		demo_ck_ai = c->ai;
+		demo_ck_t = 0.0f;
+	} else {
+		demo_ck_t += dt;
+	}
+	// presses go through the step queue so a press and its release land on
+	// different frames
+	auto tap = [&](const char *action, float at = 0.0f) {
+		demo_steps.push_back({ demo_t + at, action, true });
+		demo_steps.push_back({ demo_t + at + 0.1f, action, false });
+	};
+	if (demo_t > 0.5f && c->ai == Cheetah::AI_IDLE && !demo_ck_done) {
+		in->action_press("move_right"); // walk on until it notices
+		return;
+	}
+	in->action_release("move_right");
+	if (demo_ck_done) {
+		return;
+	}
+	if (demo_name == "cheetah-scare" && c->ai == Cheetah::AI_SET && demo_ck_t >= 0.1f) {
+		tap("display"); // as it gathers itself: it bolts
+		demo_ck_done = true;
+	} else if (demo_name == "cheetah-early" && c->ai == Cheetah::AI_STALK && demo_ck_t >= 0.6f) {
+		tap("display"); // still only stalking: it pauses, then carries on
+		demo_ck_done = true;
+	} else if (demo_name == "cheetah-late" && c->ai == Cheetah::AI_SPRINT && demo_ck_t >= 0.3f) {
+		tap("display"); // it's committed: the display doesn't stop it
+		demo_ck_done = true;
+	} else if (demo_name == "cheetah-run" && c->ai == Cheetah::AI_SET) {
+		tap("move_left"); // double tap: gallop away
+		demo_steps.push_back({ demo_t + 0.2f, "move_left", true });
+		demo_ck_done = true;
 	}
 }
 
@@ -358,6 +441,12 @@ void Game::_process(double p_delta) {
 	}
 	for (Lion *lion : lions) {
 		lion->look_at = player->get_global_position() + Vector2(0, -60);
+	}
+	for (Cheetah *c : cheetahs) {
+		c->look_at = player->get_global_position() + Vector2(0, -60);
+	}
+	if (demo && demo_name.begins_with("cheetah") && !cheetahs.empty()) {
+		step_cheetah_demo((float)p_delta);
 	}
 	if (hurt_test && (hurt_test_t += (float)p_delta) >= 2.0f) {
 		hurt_test_t = 0.0f;
