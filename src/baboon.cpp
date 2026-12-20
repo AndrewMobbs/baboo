@@ -320,8 +320,9 @@ void Baboon::step_climb(float dt) {
 	(void)dt;
 	Input *in = Input::get_singleton();
 	const int f = climb_side;
-	const bool up = in->is_action_pressed("move_up");
 	const bool down = in->is_action_pressed("move_down");
+	// climbing out of a river: pushing into the bank climbs too
+	const bool up = in->is_action_pressed("move_up") || (climb_from_water && !down && move_input * f > 0.3f);
 
 	// jump away from the wall (Space / pad A; Up/W only climbs)
 	if (in->is_action_just_pressed("jump") && !up) {
@@ -387,6 +388,11 @@ void Baboon::step_climb(float dt) {
 	grounded = true;
 	if (down && is_on_floor()) {
 		move_state = MOVE_NORMAL; // climbed down to the ground
+	} else if (down && swim_block <= 0.0f && level) {
+		const float surf = level->water_surface(p.x);
+		if (std::isfinite(surf) && p.y >= surf + swim_float_depth) {
+			check_enter_water(0.0f); // climbed down into the river: swim
+		}
 	}
 }
 
@@ -576,19 +582,32 @@ void Baboon::step_swim(float dt) {
 		return;
 	}
 
-	// hop out (a costly lunge; the air ledge grab takes the bank)
-	if (in->is_action_just_pressed("jump") && stun_timer <= 0.0f && energy >= swim_hop_cost) {
-		energy -= swim_hop_cost;
-		move_state = MOVE_NORMAL;
-		swim_block = 0.35f;
-		v.y = -std::sqrt(2.0f * gravity * swim_hop_height);
-		v.x = move_input * trot_speed * 0.6f;
-		jumping = true;
-		jump_count++;
-		grounded = false;
-		set_velocity(v);
-		level->splash(Vector2(p.x, surf), 0.55f);
-		return;
+	// no jumping out: swim into the side and climb out. A low bank is hauled
+	// over (the water's lift lets the arms reach a little higher than on land);
+	// a high one is climbed like any wall.
+	(void)in;
+	if (move_input != 0.0f && stun_timer <= 0.0f) {
+		const int f = move_input > 0.0f ? 1 : -1;
+		facing = f;
+		if (try_ledge_grab(p - Vector2(0.0f, swim_reach_bonus), true, false)) {
+			swim_block = 0.35f;
+			climb_out_count++;
+			level->splash(Vector2(p.x, surf), 0.4f);
+			return;
+		}
+		float fx;
+		if (find_climb_face(p, f, fx)) {
+			climb_on_trunk = false;
+			move_state = MOVE_CLIMB;
+			climb_side = f;
+			climb_face_x = fx;
+			climb_from_water = true;
+			swim_block = 0.35f;
+			climb_out_count++;
+			set_velocity(Vector2());
+			level->splash(Vector2(p.x, surf), 0.3f);
+			return;
+		}
 	}
 
 	// float at depth with a gentle bob; the stroke pushes the head up a little
@@ -669,6 +688,9 @@ void Baboon::_physics_process(double p_delta) {
 		set_velocity(Vector2());
 		swim_t += dt;
 		return;
+	}
+	if (move_state != MOVE_CLIMB) {
+		climb_from_water = false;
 	}
 	// tree boughs (layer 2) are walkable except while climbing a trunk through them,
 	// or dropping through one (until the feet are clear below it)

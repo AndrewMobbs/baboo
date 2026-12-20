@@ -507,12 +507,10 @@ void Game::_ready() {
 			{ 3.2f, "move_right", false },
 		};
 	} else if (demo && demo_name == "swim") {
-		// trot off the bank into the river, paddle across, hop out, cling to the far
-		// bank and scramble up it (use --start=53)
+		// trot off the bank into the river, paddle across and climb out up the far
+		// bank (use --start=53)
 		demo_steps = {
 			{ 0.5f, "move_right", true },
-			{ 4.6f, "jump", true }, { 5.0f, "jump", false },
-			{ 5.0f, "move_up", true }, { 6.4f, "move_up", false },
 			{ 6.6f, "move_right", false },
 		};
 	} else if (demo && demo_name == "swim-sink") {
@@ -540,6 +538,12 @@ void Game::_ready() {
 			{ 0.3f, "run", true }, { 0.3f, "move_right", true },
 			{ 2.3f, "run", false }, { 3.3f, "move_right", false },
 		};
+	} else if (demo && demo_name == "swim-left") {
+		// swim left and climb out (start in the water with --at; holds up for a high bank)
+		demo_steps = {
+			{ 0.3f, "move_left", true }, { 0.3f, "move_up", true },
+			{ 5.0f, "move_left", false }, { 5.0f, "move_up", false },
+		};
 	} else if (demo && demo_name == "croc-bank") {
 		// trot to the edge of the river and stand there (use --start=190)
 		demo_steps = {
@@ -552,11 +556,10 @@ void Game::_ready() {
 			{ 1.3f, "move_right", false },
 		};
 	} else if (demo && demo_name == "croc-escape") {
-		// jump in short, swim hard for the far bank and hop out (use --start=190)
+		// jump in short, swim hard for the far bank and climb out (use --start=190)
 		demo_steps = {
-			{ 0.5f, "move_right", true }, { 1.0f, "jump", true }, { 1.3f, "jump", false },
-			{ 2.5f, "jump", true }, { 2.85f, "jump", false },
-			{ 3.4f, "move_right", false },
+			{ 0.5f, "move_right", true }, { 1.1f, "jump", true }, { 1.4f, "jump", false },
+			{ 5.0f, "move_right", false },
 		};
 	} else if (demo && demo_name.begins_with("leopard")) {
 		// leopard demos script themselves from the leopard's state (step_leopard_demo)

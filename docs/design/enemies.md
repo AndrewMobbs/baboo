@@ -295,8 +295,8 @@ the lion through `BigCat` / `CatRig`, checked against photos):
   is a **death roll**: the baboon is dragged under in its jaws, 0.5 health,
   and back to the last ground (the level start at zero health). Displays
   don't scare it.
-- **The escape:** misjudge a jump and get straight out (hop out near a
-  bank, or swim hard for the nearer one), and it usually misses. A turn, a
+- **The escape:** misjudge a jump and get straight out (swim hard for the
+  nearer bank and climb out), and it usually misses. A turn, a
   missed snap or a lunge still in progress all buy time.
 
 ### Water and swimming (done, before the crocodile)
@@ -307,10 +307,10 @@ the lion through `BigCat` / `CatRig`, checked against photos):
 - **Baboons swim, slowly and reluctantly.** The baboon dog-paddles at about a
   third of trotting speed, body flat with the head out. Swimming drains
   energy (a full bar lasts about 5 s) with no regen in the water.
-- **Getting out:** jump hops up out of the water (a little energy). It reaches
-  a low bank directly, or a higher one by grabbing the ledge. Once out of the
-  water, a tall bank face can be clung to and climbed. No clinging to the
-  bank while still in the water.
+- **Getting out:** no jumping out of the water. Swim into the side and climb
+  out: a low bank is hauled over (from the water the arms reach a little
+  higher than on land), and a high one is clung to and climbed like any wall.
+  Climbing back down a bank into the river puts you back in the water.
 - **Out of energy, the baboon sinks.** Scrabbling, it goes under, and after
   about 1.5 s it is back on the last ground it stood on, with a quarter of
   the energy bar. Health is not touched (the crocodile is what hurts).

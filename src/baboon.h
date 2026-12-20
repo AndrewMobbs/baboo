@@ -73,8 +73,7 @@ public:
 	float swim_accel = 500.0f;
 	float swim_drain = 0.2f;       // energy per second in the water (~5 s from full)
 	float swim_float_depth = 76.0f; // feet this far below the surface: head just out
-	float swim_hop_height = 150.0f; // jump from the water: enough to clear a bank
-	float swim_hop_cost = 0.08f;
+	float swim_reach_bonus = 30.0f; // from the water the arms reach this much higher for a bank's top
 	float sink_time = 1.6f;         // going under, before the respawn
 
 	// --- state read by the rig ---
@@ -104,6 +103,8 @@ public:
 	// Event counters (the rig runs at render rate, so events are latched).
 	int jump_count = 0;
 	int land_count = 0;
+	int climb_out_count = 0; // climbs out of the water
+	bool climb_from_water = false; // this climb began in a river (pushing into the bank climbs)
 	int drop_count = 0; // drops through a bough (down, out on a bough)
 	float last_land_speed = 0.0f;
 	Vector2 respawn_point;
