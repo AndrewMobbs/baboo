@@ -12,10 +12,14 @@ class FollowCamera;
 class Level;
 class FruitSet;
 class Hud;
+class Lion;
 
 // Root node: sets up input, builds the level, spawns the player and camera.
 // Command-line (after `--`): --demo[=climb|ledge]  runs a scripted input sequence (for capture)
 //                            --start=<tile column>  spawn somewhere else
+//                            --hurt-test  take a hit every 2 s (to check the health HUD)
+//                            --lion[=<tile column>]  a lion running its showcase loop (every gait and pose)
+//                            --watch=lion  centre the camera on the lion
 class Game : public Node2D {
 	GDCLASS(Game, Node2D)
 
@@ -37,11 +41,14 @@ private:
 	FollowCamera *camera = nullptr;
 	FruitSet *fruit_set = nullptr;
 	Hud *hud = nullptr;
+	Lion *lion = nullptr;
 	Ref<ShaderMaterial> sky_mat;
 	bool demo = false;
 	String demo_name;
 	bool closeup = false;
 	float zoom = 0.0f;
+	bool hurt_test = false;
+	float hurt_test_t = 0.0f;
 	float demo_t = 0.0f;
 	size_t demo_i = 0;
 	std::vector<DemoStep> demo_steps;

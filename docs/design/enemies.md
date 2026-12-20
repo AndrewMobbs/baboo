@@ -77,6 +77,25 @@ at a time along the level's savannah-to-forest structure:
 - Possible late-game twist: Tanzania's Lake Manyara and Tarangire are famous
   for tree-climbing lions.
 
+**Visual design** (`src/lion_rig.cpp`, procedural like the baboon):
+
+- Scale ~120 px per metre: ~1.2 m at the shoulder, ~2.2 m head and body, a
+  tail just over half that with a black tuft. Roughly twice the baboon's
+  height.
+- Dark Serengeti mane (manes darken with age and condition, and females
+  prefer darker-maned males): golden at the face, rich brown, near-black
+  tips. Shaggy locks that fall back and down and stream back at speed. A
+  lighter ruff frames the face.
+- Gaits as real cats move: a lateral-sequence walk with the shoulder blades
+  rolling up through the back line, a trot, and a rotary double-suspension
+  gallop with strong spine flex.
+- Heavy limbs and big paws; a long metatarsus with a high hock; a deep chest
+  over a tucked waist; a swinging belly pouch.
+- Long, straight nose bridge into a square muzzle; hooded amber eyes with the
+  pale patch beneath and the dark tear line.
+- Poses: stand, sphinx lie-down, yawn (canines shown; this doubles as the
+  "giving up" tell), leap, skid, turnaround.
+
 ### Leopard
 
 - The olive baboon's main real predator.

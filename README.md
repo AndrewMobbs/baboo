@@ -17,7 +17,7 @@ Controls: ←/→ or A/D trot · double-tap and hold a direction to gallop · Sp
 
 | Path | What |
 | --- | --- |
-| `src/` | C++ game code: `baboon` (physics/input), `baboon_rig` (procedural animation + drawing), `level` (map loader, terrain, parallax), `follow_camera`, `game` (root) |
+| `src/` | C++ game code: `baboon` (physics/input), `baboon_rig` (procedural animation + drawing), `lion` / `lion_rig` (enemy body + procedural drawing), `rig_util` (shared rig maths and drawing), `level` (map loader, terrain, parallax), `follow_camera`, `game` (root) |
 | `game/` | Godot project. `levels/*.txt` are ASCII maps (legend at the top of each file) |
 | `tools/gen_tiles.py` | Generates the terrain atlas `game/assets/tiles/terrain.png` |
 | `tools/gen_svg.py` | Generates all scenery/prop SVGs in `game/assets/{props,bg}` |
@@ -25,7 +25,7 @@ Controls: ←/→ or A/D trot · double-tap and hold a direction to gallop · Sp
 
 The baboon has no sprite sheets: it is drawn and animated procedurally every frame (distance-driven gait that blends a diagonal-pair trot into a bounding gallop, IK limbs, spring-simulated tail/head, squash & stretch, idle sitting, blinking).
 
-Game args after `--`: `--demo` (scripted input: trot, gallop, jumps), `--demo=climb` (use with `--start=222`: climb the end wall), `--demo=ledge` (use with `--start=38` for a step, `--start=86` for a one-way platform), `--demo=edge` (use with `--start=53`: stop overhanging a drop), `--demo=tree` (use with `--start=20`: climb a sycamore fig), `--demo=tall` (use with `--start=137`: climb a tall Ficus sur and hop up its crown), `--demo=leap` (use with `--start=17`), `--closeup` (zoomed camera), `--zoom=<z>` (e.g. 0.5 to see whole trees), `--start=<column>`.
+Game args after `--`: `--demo` (scripted input: trot, gallop, jumps), `--demo=climb` (use with `--start=222`: climb the end wall), `--demo=ledge` (use with `--start=38` for a step, `--start=86` for a one-way platform), `--demo=edge` (use with `--start=53`: stop overhanging a drop), `--demo=tree` (use with `--start=20`: climb a sycamore fig), `--demo=tall` (use with `--start=137`: climb a tall Ficus sur and hop up its crown), `--demo=leap` (use with `--start=17`), `--closeup` (zoomed camera), `--zoom=<z>` (e.g. 0.5 to see whole trees), `--start=<column>`, `--lion[=<column>]` (a lion looping through every gait and pose), `--watch=lion` (camera on the lion), `--hurt-test` (a hit every 2 s, to check the health bar).
 
 ## Builds
 

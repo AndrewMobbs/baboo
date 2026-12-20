@@ -210,7 +210,40 @@ void Hud::_process(double p_delta) {
 		shown = fruit->get_collected();
 	}
 	bump = Math::max(0.0f, bump - (float)p_delta * 4.0f);
+
+	if (player) {
+		const float dt = (float)p_delta;
+		if (player->hurt_count != seen_hurts) {
+			seen_hurts = player->hurt_count;
+			hit_flash = 1.0f;
+			lag_hold = 0.6f;
+		}
+		hit_flash = Math::max(0.0f, hit_flash - dt * 3.0f);
+		if (player->health >= health_lag) {
+			health_lag = player->health; // healing (or a respawn) shows at once
+		} else if ((lag_hold -= dt) <= 0.0f) {
+			health_lag = Math::max(player->health, health_lag - dt * 0.6f);
+		}
+	}
 	queue_redraw();
+}
+
+// A labelled bar: `lag` (>= value) is drawn as a pale "just lost" segment.
+void Hud::draw_bar(Vector2 pos, float value, float lag, const Color &fill, const String &label, float flash) {
+	Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();
+	const float bw = 250.0f, bh = 18.0f;
+	value = Math::clamp(value, 0.0f, 1.0f);
+	lag = Math::clamp(lag, value, 1.0f);
+	Color frame = Color(0.1f, 0.07f, 0.03f, 0.8f).lerp(Color(1.0f, 0.95f, 0.85f, 0.95f), flash);
+	draw_rect(Rect2(pos.x - 3.0f, pos.y - 3.0f, bw + 6.0f, bh + 6.0f), frame, true);
+	draw_rect(Rect2(pos.x, pos.y, bw, bh), Color(0.25f, 0.2f, 0.12f, 0.9f), true);
+	if (lag > value) {
+		draw_rect(Rect2(pos.x + bw * value, pos.y, bw * (lag - value), bh), Color(1.0f, 0.88f, 0.7f, 0.85f), true);
+	}
+	draw_rect(Rect2(pos.x, pos.y, bw * value, bh), fill, true);
+	draw_rect(Rect2(pos.x, pos.y, bw * value, bh * 0.35f), Color(1, 1, 1, 0.25f), true);
+	draw_string_outline(font, Vector2(pos.x + 6.0f, pos.y + bh + 22.0f), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0.1f, 0.07f, 0.03f, 0.8f));
+	draw_string(font, Vector2(pos.x + 6.0f, pos.y + bh + 22.0f), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.85f));
 }
 
 void Hud::_draw() {
@@ -227,18 +260,20 @@ void Hud::_draw() {
 	draw_string_outline(font, Vector2(x + 62.0f, y + 6.0f), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 8, Color(0.1f, 0.07f, 0.03f, 0.85f));
 	draw_string(font, Vector2(x + 62.0f, y + 6.0f), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1.0f, 0.97f, 0.88f));
 
+	// health: a warm red that deepens and pulses when low
+	float h = Math::clamp(player->health, 0.0f, 1.0f);
+	Color hfill = Color(0.86f, 0.24f, 0.2f).lerp(Color(0.95f, 0.45f, 0.3f), h);
+	if (h < 0.25f) {
+		hfill = hfill.lerp(Color(1, 1, 1), 0.25f + 0.25f * std::sin(t * 9.0f));
+	}
+	draw_bar(Vector2(x + 2.0f, y + 34.0f), h, health_lag, hfill, "health", hit_flash);
+
 	// gallop energy
-	const float bx = x + 2.0f, by = y + 34.0f, bw = 250.0f, bh = 18.0f;
 	float e = Math::clamp(player->energy, 0.0f, 1.0f);
-	draw_rect(Rect2(bx - 3.0f, by - 3.0f, bw + 6.0f, bh + 6.0f), Color(0.1f, 0.07f, 0.03f, 0.8f), true);
-	draw_rect(Rect2(bx, by, bw, bh), Color(0.25f, 0.2f, 0.12f, 0.9f), true);
 	Color fill = e > 0.5f ? Color(0.55f, 0.78f, 0.25f).lerp(Color(0.95f, 0.82f, 0.25f), (1.0f - e) * 2.0f)
 						  : Color(0.95f, 0.82f, 0.25f).lerp(Color(0.92f, 0.32f, 0.18f), (0.5f - e) * 2.0f);
 	if (e < 0.15f) {
 		fill = fill.lerp(Color(1, 1, 1), 0.3f + 0.3f * std::sin(t * 12.0f));
 	}
-	draw_rect(Rect2(bx, by, bw * e, bh), fill, true);
-	draw_rect(Rect2(bx, by, bw * e, bh * 0.35f), Color(1, 1, 1, 0.25f), true);
-	draw_string_outline(font, Vector2(bx + 6.0f, by + bh + 22.0f), "gallop", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0.1f, 0.07f, 0.03f, 0.8f));
-	draw_string(font, Vector2(bx + 6.0f, by + bh + 22.0f), "gallop", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.85f));
+	draw_bar(Vector2(x + 2.0f, y + 34.0f + 64.0f), e, e, fill, "gallop", 0.0f);
 }

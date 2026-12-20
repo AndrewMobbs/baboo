@@ -14,6 +14,8 @@
 #include "fruit_tree.h"
 #include "game.h"
 #include "level.h"
+#include "lion.h"
+#include "lion_rig.h"
 
 using namespace godot;
 
@@ -37,6 +39,8 @@ static void initialize_baboo(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(FruitSet);
 	GDREGISTER_CLASS(Hud);
 	GDREGISTER_CLASS(Level);
+	GDREGISTER_CLASS(LionRig);
+	GDREGISTER_CLASS(Lion);
 	GDREGISTER_CLASS(Game);
 }
 

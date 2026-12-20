@@ -3,6 +3,7 @@
 #include "follow_camera.h"
 #include "fruit.h"
 #include "level.h"
+#include "lion.h"
 
 #include <godot_cpp/classes/canvas_layer.hpp>
 #include <godot_cpp/classes/color_rect.hpp>
@@ -132,6 +133,15 @@ void Game::_ready() {
 	level->load("res://levels/level1.txt");
 
 	Vector2 spawn = level->get_spawn();
+	int lion_col = -1;
+	bool watch_lion = false;
+	auto ground_at = [&](int col) {
+		int row = 0; // the first ground in that column
+		while (row < level->get_height_px() / Level::TILE && !level->is_solid_cell(col, row)) {
+			row++;
+		}
+		return Vector2((col + 0.5f) * Level::TILE, row * (float)Level::TILE - 1.0f);
+	};
 	PackedStringArray args = OS::get_singleton()->get_cmdline_user_args();
 	for (int i = 0; i < args.size(); i++) {
 		String a = args[i];
@@ -140,18 +150,20 @@ void Game::_ready() {
 		} else if (a.begins_with("--demo=")) {
 			demo = true;
 			demo_name = a.substr(7);
+		} else if (a == "--lion") {
+			lion_col = 0;
+		} else if (a.begins_with("--lion=")) {
+			lion_col = a.substr(7).to_int();
+		} else if (a == "--watch=lion") {
+			watch_lion = true;
+		} else if (a == "--hurt-test") {
+			hurt_test = true;
 		} else if (a == "--closeup") {
 			closeup = true;
 		} else if (a.begins_with("--zoom=")) {
 			zoom = a.substr(7).to_float(); // < 1 zooms out (whole trees in view, for captures)
 		} else if (a.begins_with("--start=")) {
-			int col = a.substr(8).to_int();
-			spawn.x = (col + 0.5f) * Level::TILE;
-			int row = 0; // stand on the first ground in that column
-			while (row < level->get_height_px() / Level::TILE && !level->is_solid_cell(col, row)) {
-				row++;
-			}
-			spawn.y = row * (float)Level::TILE - 1.0f;
+			spawn = ground_at(a.substr(8).to_int());
 		}
 	}
 
@@ -183,6 +195,20 @@ void Game::_ready() {
 		camera->set_limit(SIDE_RIGHT, 100000);
 		camera->set_limit(SIDE_TOP, -100000);
 		camera->set_limit(SIDE_BOTTOM, 100000);
+	}
+
+	if (lion_col >= 0) {
+		lion = memnew(Lion);
+		lion->set_name("Lion");
+		lion->set_position(ground_at(lion_col > 0 ? lion_col : Level::cell_of(spawn.x) + 3));
+		lion->set_level(level);
+		lion->set_z_index(1);
+		lion->showcase = true;
+		lion->has_look = true;
+		add_child(lion);
+		if (watch_lion) {
+			camera->watch = lion;
+		}
 	}
 
 	fruit_set = memnew(FruitSet);
@@ -275,6 +301,13 @@ void Game::_process(double p_delta) {
 				Input::get_singleton()->action_release(s.action);
 			}
 		}
+	}
+	if (lion) {
+		lion->look_at = player->get_global_position() + Vector2(0, -60);
+	}
+	if (hurt_test && (hurt_test_t += (float)p_delta) >= 2.0f) {
+		hurt_test_t = 0.0f;
+		player->hurt(0.2f);
 	}
 	if (Input::get_singleton()->is_action_just_pressed("respawn") || player->get_position().y > level->get_height_px() + 300) {
 		player->respawn();

@@ -33,6 +33,12 @@ void FollowCamera::_physics_process(double p_delta) {
 		return;
 	}
 	float dt = (float)p_delta;
+	if (watch) {
+		Vector2 w = watch->get_global_position();
+		Vector2 cur = get_global_position();
+		set_global_position(Vector2(damp(cur.x, w.x, 12.0f, dt), damp(cur.y, w.y - 130.0f, 6.0f, dt)));
+		return;
+	}
 	Vector2 p = target->get_global_position();
 	Vector2 v = target->get_velocity();
 

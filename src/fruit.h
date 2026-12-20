@@ -53,7 +53,7 @@ private:
 	float t = 0.0f;
 };
 
-// Heads-up display: fruit count and the gallop energy bar.
+// Heads-up display: fruit count, health and the gallop energy bar.
 class Hud : public Node2D {
 	GDCLASS(Hud, Node2D)
 
@@ -74,6 +74,13 @@ private:
 	int shown = -1;
 	float bump = 0.0f; // count "pops" when it changes
 	float t = 0.0f;
+	// health: the bar's trailing "recent damage" segment drains after a short hold
+	float health_lag = 1.0f;
+	float lag_hold = 0.0f;
+	float hit_flash = 0.0f;
+	int seen_hurts = 0;
+
+	void draw_bar(Vector2 pos, float value, float lag, const Color &fill, const String &label, float flash);
 };
 
 } // namespace godot

@@ -61,6 +61,21 @@ void Baboon::respawn() {
 	reset_physics_interpolation();
 }
 
+bool Baboon::hurt(float amount) {
+	if (hurt_timer > 0.0f || amount <= 0.0f) {
+		return false;
+	}
+	health = Math::max(0.0f, health - amount);
+	hurt_timer = hurt_invuln;
+	hurt_count++;
+	if (health <= 1e-4f) { // repeated fractional hits leave float dust
+		health = 0.0f;
+		respawn();
+		health = 1.0f;
+	}
+	return true;
+}
+
 // Gallop is engaged by double-tapping a direction and holding the second press.
 // It stays on while that direction is held (in the air too) and energy lasts.
 void Baboon::update_gallop_input(float dt) {
@@ -448,6 +463,7 @@ void Baboon::_physics_process(double p_delta) {
 	}
 	update_gallop_input(dt);
 	regrab_block = Math::max(0.0f, regrab_block - dt);
+	hurt_timer = Math::max(0.0f, hurt_timer - dt);
 
 	if (move_state == MOVE_MANTLE) {
 		step_mantle(dt);

@@ -1,5 +1,6 @@
 #include "baboon_rig.h"
 #include "baboon.h"
+#include "rig_util.h"
 
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/geometry2d.hpp>
@@ -10,15 +11,11 @@
 
 using namespace godot;
 
+using namespace godot::rig;
+
 namespace {
 
-constexpr float PI = 3.14159265358979f;
-constexpr float TAU = 6.28318530717959f;
 constexpr float RIG_SCALE = 1.3f;
-
-Color hex(uint32_t c, float a = 1.0f) {
-	return Color(((c >> 16) & 0xff) / 255.0f, ((c >> 8) & 0xff) / 255.0f, (c & 0xff) / 255.0f, a);
-}
 
 // Palette: olive baboon, cartoon-cel style.
 const Color C_OUTLINE = hex(0x2a2316);
@@ -42,141 +39,7 @@ const Color C_EAR_IN = hex(0x6d5a55);
 const Color C_RUMP = hex(0xe0908c);
 const Color C_RUMP_SHADE = hex(0xb96a6b);
 
-float clamp01(float x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
-float smooth01(float x) {
-	x = clamp01(x);
-	return x * x * (3 - 2 * x);
-}
-float smoothstep(float a, float b, float x) { return smooth01((x - a) / (b - a)); }
-float lerpf(float a, float b, float w) { return a + (b - a) * w; }
-Vector2 lerpv(Vector2 a, Vector2 b, float w) { return a + (b - a) * w; }
-float damp(float cur, float target, float rate, float dt) { return lerpf(cur, target, 1.0f - std::exp(-rate * dt)); }
-float fract(float x) { return x - std::floor(x); }
-Vector2 dir(float a) { return Vector2(std::cos(a), std::sin(a)); }
-Vector2 rot(Vector2 v, float a) {
-	float c = std::cos(a), s = std::sin(a);
-	return Vector2(v.x * c - v.y * s, v.x * s + v.y * c);
-}
-
-// Semi-implicit damped spring. freq in Hz, zeta = damping ratio.
-void spring(float &x, float &v, float target, float freq, float zeta, float dt) {
-	float w = TAU * freq;
-	v += (w * w * (target - x) - 2.0f * zeta * w * v) * dt;
-	x += v * dt;
-}
-void spring2(Vector2 &x, Vector2 &v, Vector2 target, float freq, float zeta, float dt) {
-	float w = TAU * freq;
-	v += ((target - x) * (w * w) - v * (2.0f * zeta * w)) * dt;
-	x += v * dt;
-}
-
-// Two-bone IK. bend = -1 puts the joint forward (+x) for a downward limb.
-void ik(Vector2 root, Vector2 target, float l1, float l2, float bend, Vector2 &joint, Vector2 &end) {
-	Vector2 d = target - root;
-	float dist = d.length();
-	float lo = std::abs(l1 - l2) + 0.01f, hi = l1 + l2 - 0.01f;
-	float dc = Math::clamp(dist, lo, hi);
-	float a = std::atan2(d.y, d.x);
-	float c = Math::clamp((l1 * l1 + dc * dc - l2 * l2) / (2.0f * l1 * dc), -1.0f, 1.0f);
-	float alpha = std::acos(c);
-	joint = root + dir(a + bend * alpha) * l1;
-	Vector2 jd = target - joint;
-	float jl = jd.length();
-	end = jl > 0.001f ? joint + jd / jl * l2 : joint + Vector2(0, l2);
-}
-
-// Keep an IK target at least `min_down` below its root, easing in smoothly
-// (C1) over `soft` pixels. A target near the root makes the limb direction
-// swing wildly and the limb appear to spin.
-Vector2 keep_below(Vector2 root, Vector2 target, float min_down, float soft = 10.0f) {
-	float ry = target.y - root.y;
-	if (ry < min_down + soft) {
-		ry = min_down + soft * std::exp((ry - min_down - soft) / soft);
-		target.y = root.y + ry;
-	}
-	return target;
-}
-
-PackedVector2Array ellipse(Vector2 c, float rx, float ry, float rotation = 0.0f, int n = 28) {
-	PackedVector2Array p;
-	p.resize(n);
-	for (int i = 0; i < n; i++) {
-		float a = TAU * i / n;
-		p.set(i, c + rot(Vector2(std::cos(a) * rx, std::sin(a) * ry), rotation));
-	}
-	return p;
-}
-
-PackedVector2Array capsule(Vector2 a, float ra, Vector2 b, float rb, int n = 16) {
-	PackedVector2Array pts;
-	for (int i = 0; i < n; i++) {
-		float an = TAU * i / n;
-		pts.push_back(a + dir(an) * ra);
-		pts.push_back(b + dir(an) * rb);
-	}
-	PackedVector2Array hull = Geometry2D::get_singleton()->convex_hull(pts);
-	if (hull.size() > 1) {
-		hull.remove_at(hull.size() - 1); // convex_hull repeats the first point
-	}
-	return hull;
-}
-
-float poly_area(const PackedVector2Array &p);
 } // namespace
-
-static void safe_fill(CanvasItem *ci, const PackedVector2Array &poly, const Color &c) {
-	if (poly.size() < 3 || poly_area(poly) < 0.5f) {
-		return;
-	}
-	if (Geometry2D::get_singleton()->triangulate_polygon(poly).is_empty()) {
-		return;
-	}
-	ci->draw_colored_polygon(poly, c);
-}
-
-namespace {
-float poly_area(const PackedVector2Array &p) {
-	float a = 0;
-	int n = p.size();
-	for (int i = 0; i < n; i++) {
-		const Vector2 &u = p[i];
-		const Vector2 &v = p[(i + 1) % n];
-		a += u.x * v.y - v.x * u.y;
-	}
-	return std::abs(a) * 0.5f;
-}
-
-PackedVector2Array merge(const PackedVector2Array &a, const PackedVector2Array &b) {
-	TypedArray<PackedVector2Array> r = Geometry2D::get_singleton()->merge_polygons(a, b);
-	PackedVector2Array best;
-	float best_area = -1;
-	for (int i = 0; i < r.size(); i++) {
-		PackedVector2Array p = r[i];
-		float ar = poly_area(p);
-		if (ar > best_area) {
-			best_area = ar;
-			best = p;
-		}
-	}
-	return best;
-}
-
-} // namespace
-
-// Closed Catmull-Rom curve through the given points.
-static PackedVector2Array catmull_closed(std::initializer_list<Vector2> pts, int sub = 4) {
-	std::vector<Vector2> v(pts);
-	PackedVector2Array p;
-	int n = (int)v.size();
-	for (int i = 0; i < n; i++) {
-		Vector2 p0 = v[(i - 1 + n) % n], p1 = v[i], p2 = v[(i + 1) % n], p3 = v[(i + 2) % n];
-		for (int k = 0; k < sub; k++) {
-			float u = (float)k / sub, u2 = u * u, u3 = u2 * u;
-			p.push_back((p1 * 2.0f + (p2 - p0) * u + (p0 * 2.0f - p1 * 5.0f + p2 * 4.0f - p3) * u2 + (p1 * 3.0f - p0 - p2 * 3.0f + p3) * u3) * 0.5f);
-		}
-	}
-	return p;
-}
 
 // Fur of skull and cheeks (head-local), with swept-back tufts at the nape.
 static PackedVector2Array hood_shape() {
@@ -184,14 +47,6 @@ static PackedVector2Array hood_shape() {
 	return catmull_closed({ Vector2(-17, -6), Vector2(-14, -18), Vector2(-4, -24.5f), Vector2(8, -26), Vector2(19, -23.5f),
 			Vector2(27, -19.5f), Vector2(20, -17.5f), Vector2(17, -8), Vector2(16, 6), Vector2(8, 11), Vector2(-2, 14),
 			Vector2(-10, 12), Vector2(-20, 14), Vector2(-16, 6), Vector2(-24, 1) });
-}
-
-static PackedVector2Array shrink(const PackedVector2Array &poly, float by) {
-	if (poly.size() < 3) {
-		return PackedVector2Array();
-	}
-	TypedArray<PackedVector2Array> r = Geometry2D::get_singleton()->offset_polygon(poly, -by);
-	return r.size() > 0 ? (PackedVector2Array)r[0] : PackedVector2Array();
 }
 
 // ---------------------------------------------------------------- DustFx
@@ -691,49 +546,11 @@ static float profile(float s, float a, float b, float c) {
 
 // Cel shade: the part of `poly` not covered by a copy shifted toward the light.
 void BaboonRig::draw_cel(const PackedVector2Array &poly, const Color &shade, Vector2 light) {
-	if (poly.size() < 3) {
-		return;
-	}
-	PackedVector2Array moved = poly;
-	for (int i = 0; i < moved.size(); i++) {
-		moved.set(i, moved[i] + light);
-	}
-	TypedArray<PackedVector2Array> r = Geometry2D::get_singleton()->clip_polygons(poly, moved);
-	for (int i = 0; i < r.size(); i++) {
-		PackedVector2Array p = r[i];
-		if (!Geometry2D::get_singleton()->is_polygon_clockwise(p) || true) {
-			safe_fill(this, p, shade);
-		}
-	}
+	rig::draw_cel(this, poly, shade, light);
 }
 
 void BaboonRig::draw_outline_masked(const PackedVector2Array &poly, std::initializer_list<const PackedVector2Array *> masks, float width) {
-	if (poly.size() < 3) {
-		return;
-	}
-	std::vector<PackedVector2Array> parts;
-	PackedVector2Array closed = poly;
-	closed.push_back(poly[0]);
-	parts.push_back(closed);
-	for (const PackedVector2Array *m : masks) {
-		if (!m || m->size() < 3) {
-			continue;
-		}
-		std::vector<PackedVector2Array> next;
-		for (const PackedVector2Array &pl : parts) {
-			TypedArray<PackedVector2Array> r = Geometry2D::get_singleton()->clip_polyline_with_polygon(pl, *m);
-			for (int i = 0; i < r.size(); i++) {
-				PackedVector2Array seg = r[i];
-				if (seg.size() > 1) {
-					next.push_back(seg);
-				}
-			}
-		}
-		parts.swap(next);
-	}
-	for (const PackedVector2Array &pl : parts) {
-		draw_polyline(pl, C_OUTLINE, width, true);
-	}
+	rig::draw_outline_masked(this, poly, masks, width, C_OUTLINE);
 }
 
 Transform2D BaboonRig::head_xform() const {
@@ -820,38 +637,6 @@ void BaboonRig::draw_torso() {
 	PackedVector2Array closed = poly;
 	closed.push_back(poly[0]);
 	draw_polyline(closed, C_OUTLINE, 2.2f, true);
-}
-
-// A tapered limb segment with muscle swell on each side (left = +normal side).
-static PackedVector2Array seg_poly(Vector2 a, float ra, Vector2 b, float rb, float swell_l, float swell_r, float skew = 1.0f) {
-	PackedVector2Array p;
-	Vector2 d = b - a;
-	float len = d.length();
-	if (len < 0.01f) {
-		d = Vector2(0, 1);
-		len = 0.01f;
-	} else {
-		d /= len;
-	}
-	Vector2 nrm(-d.y, d.x);
-	const int M = 8;
-	for (int i = 0; i <= M; i++) {
-		float t = (float)i / M;
-		float w = lerpf(ra, rb, t) + swell_l * std::sin(PI * std::pow(t, skew));
-		p.push_back(a + d * (len * t) + nrm * w);
-	}
-	for (int k = 1; k < 7; k++) { // cap at b
-		p.push_back(b + rot(nrm, -PI * k / 7.0f) * rb);
-	}
-	for (int i = M; i >= 0; i--) {
-		float t = (float)i / M;
-		float w = lerpf(ra, rb, t) + swell_r * std::sin(PI * std::pow(t, skew));
-		p.push_back(a + d * (len * t) - nrm * w);
-	}
-	for (int k = 1; k < 7; k++) { // cap at a
-		p.push_back(a + rot(-nrm, -PI * k / 7.0f) * ra);
-	}
-	return p;
 }
 
 void BaboonRig::draw_leg(const Leg &leg) {

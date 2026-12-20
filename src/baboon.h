@@ -44,6 +44,8 @@ public:
 	// (FruitSet::energy_per_fruit) and slowly by resting, so you're never stuck.
 	float gallop_drain = 0.12f;  // per second while galloping (~8 s from full)
 	float gallop_regen = 0.03f;  // per second otherwise
+	// Health (0..1): each attack takes a chunk; not shown on the baboon, HUD only.
+	float hurt_invuln = 1.2f; // seconds of immunity after a hit
 	// climbing
 	float climb_up_speed = 170.0f;
 	float climb_down_speed = 240.0f;
@@ -62,6 +64,9 @@ public:
 	float move_input = 0.0f; // -1..1
 	bool galloping = false;  // gallop engaged (double-tap, held)
 	float energy = 1.0f;
+	float health = 1.0f;
+	float hurt_timer = 0.0f; // > 0 while immune after a hit
+	int hurt_count = 0;      // latched event counter, like jump_count
 	bool skidding = false;
 	bool balancing = false;  // shuffling back from an edge to stand on all fours
 	bool grounded = true;
@@ -81,6 +86,10 @@ public:
 	void set_level(Level *p_level) { level = p_level; }
 	BaboonRig *get_rig() const { return rig; }
 	void respawn();
+	// Apply an attack. Returns false (no effect) while immune after the last hit.
+	// At zero health the baboon respawns at full health (placeholder until the
+	// design settles what zero health costs).
+	bool hurt(float amount);
 
 	void _ready() override;
 	void _physics_process(double p_delta) override;
