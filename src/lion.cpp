@@ -59,6 +59,8 @@ void Lion::_physics_process(double p_delta) {
 	const float dt = (float)p_delta;
 	if (showcase) {
 		step_showcase(dt);
+	} else if (pacing) {
+		step_pace(dt);
 	}
 	Vector2 v = get_velocity();
 	const bool was_grounded = grounded;
@@ -87,6 +89,31 @@ void Lion::_physics_process(double p_delta) {
 	if (grounded && !was_grounded) {
 		land_count++;
 		last_land_speed = prev_vy;
+	}
+}
+
+void Lion::step_pace(float dt) {
+	const float x = get_position().x;
+	if (!pace_init) {
+		pace_home = x;
+		pace_init = true;
+	}
+	if (pace_pause > 0.0f) {
+		want_speed = 0.0f;
+		float before = pace_pause;
+		pace_pause -= dt;
+		if (pace_count % 3 == 2 && before > 1.6f && pace_pause <= 1.6f) {
+			yawn(); // every third pause
+		}
+		if (pace_pause <= 0.0f) {
+			pace_dir = -pace_dir;
+		}
+		return;
+	}
+	want_speed = walk_speed * pace_dir;
+	if ((x - pace_home) * pace_dir >= pace_range) {
+		pace_pause = 2.8f;
+		pace_count++;
 	}
 }
 

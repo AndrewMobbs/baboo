@@ -135,6 +135,7 @@ void Game::_ready() {
 	Vector2 spawn = level->get_spawn();
 	int lion_col = -1;
 	bool watch_lion = false;
+	bool lion_pace = false;
 	auto ground_at = [&](int col) {
 		int row = 0; // the first ground in that column
 		while (row < level->get_height_px() / Level::TILE && !level->is_solid_cell(col, row)) {
@@ -154,6 +155,12 @@ void Game::_ready() {
 			lion_col = 0;
 		} else if (a.begins_with("--lion=")) {
 			lion_col = a.substr(7).to_int();
+		} else if (a == "--lion-pace") {
+			lion_col = 0;
+			lion_pace = true;
+		} else if (a.begins_with("--lion-pace=")) {
+			lion_col = a.substr(12).to_int();
+			lion_pace = true;
 		} else if (a == "--watch=lion") {
 			watch_lion = true;
 		} else if (a == "--hurt-test") {
@@ -200,10 +207,11 @@ void Game::_ready() {
 	if (lion_col >= 0) {
 		lion = memnew(Lion);
 		lion->set_name("Lion");
-		lion->set_position(ground_at(lion_col > 0 ? lion_col : Level::cell_of(spawn.x) + 3));
+		lion->set_position(ground_at(lion_col > 0 ? lion_col : Level::cell_of(spawn.x) + (lion_pace ? 12 : 3)));
 		lion->set_level(level);
 		lion->set_z_index(1);
-		lion->showcase = true;
+		lion->showcase = !lion_pace;
+		lion->pacing = lion_pace;
 		lion->has_look = true;
 		add_child(lion);
 		if (watch_lion) {

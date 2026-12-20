@@ -19,6 +19,7 @@ class Lion;
 //                            --start=<tile column>  spawn somewhere else
 //                            --hurt-test  take a hit every 2 s (to check the health HUD)
 //                            --lion[=<tile column>]  a lion running its showcase loop (every gait and pose)
+//                            --lion-pace[=<tile column>]  a lion pacing back and forth (no interaction)
 //                            --watch=lion  centre the camera on the lion
 class Game : public Node2D {
 	GDCLASS(Game, Node2D)

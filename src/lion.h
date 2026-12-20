@@ -47,6 +47,10 @@ public:
 
 	// Showcase: a scripted loop of every gait and pose, for capture and review.
 	bool showcase = false;
+	// Pacing: walk back and forth over `pace_range` px either side of where it
+	// was placed, pausing at each end (sometimes yawning). Ignores the baboon.
+	bool pacing = false;
+	float pace_range = 360.0f;
 
 	void set_level(Level *p_level) { level = p_level; }
 	void _ready() override;
@@ -61,8 +65,14 @@ private:
 	float prev_vy = 0.0f;
 	float showcase_t = 0.0f;
 	int showcase_step = -1;
+	float pace_home = 0.0f;
+	bool pace_init = false;
+	int pace_dir = 1;
+	float pace_pause = 0.0f;
+	int pace_count = 0;
 
 	void step_showcase(float dt);
+	void step_pace(float dt);
 };
 
 } // namespace godot
