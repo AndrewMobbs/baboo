@@ -99,8 +99,10 @@ def wander(x, y, angle, length, steps, rnd, curl=0.25):
 
 
 class SVG:
-    def __init__(self, w, h):
-        self.w, self.h = w, h
+    def __init__(self, w, h, pad_top=0, pad_side=0):
+        # pad_top / pad_side: extra room above y=0 and either side of 0..w for shapes that
+        # reach past the nominal frame. Assets are anchored bottom-centre, so neither moves anything.
+        self.w, self.h, self.pad_top, self.pad_side = w, h, pad_top, pad_side
         self.defs = []
         self.body = []
 
@@ -124,7 +126,9 @@ class SVG:
         path = os.path.join(ROOT, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
-            f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" viewBox="0 0 {self.w} {self.h}">\n')
+            p, q = self.pad_top, self.pad_side
+            w, h = self.w + 2 * q, self.h + p
+            f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="{-q} {-p} {w} {h}">\n')
             if self.defs:
                 f.write("<defs>" + "".join(self.defs) + "</defs>\n")
             f.write("\n".join(self.body))
@@ -301,7 +305,7 @@ def grass_tuft(name, seed, w, h, cols, n=18, outline=True):
 
 def forest_tree(name, seed, w, h, trunk_w, bark, dark, light):
     rnd = random.Random(seed)
-    s = SVG(w, h)
+    s = SVG(w, h, pad_top=170, pad_side=70)
     cx = w / 2
     # buttress roots
     for side in (-1, 1):
@@ -309,8 +313,8 @@ def forest_tree(name, seed, w, h, trunk_w, bark, dark, light):
             rx = cx + side * (trunk_w * 0.35 + k * 14)
             pts = [(rx, h - 160 - k * 30), (rx + side * (30 + k * 25), h - 60), (rx + side * (70 + k * 40), h)]
             s.path(smooth_path([(cx + side * trunk_w * 0.2, h - 220)] + pts + [(cx, h)], closed=True), dark if k else bark, OUTLINE, 3)
-    # trunk (slightly sinuous, goes off the top)
-    spine, _ = wander(cx, h, -math.pi / 2, h + 20, 10, rnd, 0.04)
+    # trunk (slightly sinuous, ends inside the crown)
+    spine, _ = wander(cx, h, -math.pi / 2, h - 30, 10, rnd, 0.04)
     s.path(taper_branch(spine, trunk_w * 1.1, trunk_w * 0.75), bark, OUTLINE, 3.5)
     # shade side + bark lines
     s.path(taper_branch([(x + trunk_w * 0.25, y) for x, y in spine], trunk_w * 0.45, trunk_w * 0.3), dark, opacity=0.9)
@@ -332,10 +336,15 @@ def forest_tree(name, seed, w, h, trunk_w, bark, dark, light):
     for i in range(3):
         s.path(scallop_blob(tip[0] + rnd.uniform(-30, 30), tip[1] + rnd.uniform(-20, 10), rnd.uniform(40, 70), rnd.uniform(20, 30), rnd, bumps=6, flat_bottom=0.08),
                rnd.choice(["#3f7a34", "#4f8a3a", "#2f5a2a"]), OUTLINE, 2.5)
-    # leafy crown hiding the top of the trunk
+    # leafy crown hiding the top of the trunk: a broad base, the original clumps, then a rounded top
+    crown = ["#2f5a2a", "#3f7a34", "#356a2f"]
+    s.path(scallop_blob(cx, 70, w * 0.42, 60, rnd, bumps=9, flat_bottom=0.15), crown[0], OUTLINE, 2.5)
     for i in range(5):
         s.path(scallop_blob(cx + rnd.uniform(-w * 0.35, w * 0.35), rnd.uniform(30, 110), rnd.uniform(70, 110), rnd.uniform(36, 50), rnd, bumps=7, flat_bottom=0.05),
-               rnd.choice(["#2f5a2a", "#3f7a34", "#356a2f"]), OUTLINE, 2.5)
+               rnd.choice(crown), OUTLINE, 2.5)
+    for i in range(3):
+        s.path(scallop_blob(cx + rnd.uniform(-w * 0.2, w * 0.2), rnd.uniform(-60, -10), rnd.uniform(60, 95), rnd.uniform(34, 46), rnd, bumps=7, flat_bottom=0.05),
+               rnd.choice(crown), OUTLINE, 2.5)
     # liana wrapping the trunk
     pts = []
     for i in range(16):
@@ -434,7 +443,8 @@ def light_ray():
     w, h = 340, 1000
     s = SVG(w, h)
     s.defs.append('<linearGradient id="g" x1="0" y1="0" x2="0" y2="1">'
-                  '<stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/>'
+                  '<stop offset="0" stop-color="#ffffff" stop-opacity="0"/>'
+                  '<stop offset="0.18" stop-color="#ffffff" stop-opacity="0.9"/>'
                   '<stop offset="0.7" stop-color="#ffffff" stop-opacity="0.25"/>'
                   '<stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>')
     s.path(poly_path([(120, 0), (190, 0), (w - 10, h), (10 + 60, h)]), "url(#g)")
@@ -514,11 +524,11 @@ def hills(name, seed, w, h, top_lo, top_hi, cols, trees=None):
     s = SVG(w, h)
     for layer, col in enumerate(cols):
         pts = [(-20, h)]
-        n = 7
+        n = 12
         for i in range(n + 1):
             x = -20 + (w + 40) * i / n
             y = rnd.uniform(top_lo, top_hi) + layer * 40
-            pts.append((x, y))
+            pts.append((x, taper_ends(x, y, w, h)))
         pts.append((w + 20, h))
         s.path(smooth_path(pts, closed=False) + " Z", col)
         if trees and layer == len(cols) - 1:
@@ -531,6 +541,15 @@ def hills(name, seed, w, h, top_lo, top_hi, cols, trees=None):
     s.save(f"bg/{name}.svg")
 
 
+def taper_ends(x, y, w, h, run=350):
+    """Pull a silhouette point down to the bottom edge near either end of the image."""
+    e = min(x, w - x)
+    if e >= run:
+        return y
+    t = (1 - max(e, 0) / run) ** 2
+    return y + (h + 10 - y) * t
+
+
 def forest_hills(name, seed, w=1500, h=780):
     rnd = random.Random(seed)
     s = SVG(w, h)
@@ -540,8 +559,8 @@ def forest_hills(name, seed, w=1500, h=780):
         x = -20
         while x < w + 20:
             base = 160 + layer * 70 + 50 * math.sin(x / 260 + seed + layer)
-            pts.append((x, base + rnd.uniform(-8, 8)))
-            pts.append((x + 18, base - rnd.uniform(12, 30)))
+            pts.append((x, taper_ends(x, base + rnd.uniform(-8, 8), w, h)))
+            pts.append((x + 18, taper_ends(x + 18, base - rnd.uniform(12, 30), w, h)))
             x += rnd.uniform(36, 60)
         pts.append((w + 20, h))
         s.path(smooth_path(pts, closed=False) + " Z", col)
@@ -550,7 +569,7 @@ def forest_hills(name, seed, w=1500, h=780):
 
 def forest_wall(name, seed, w=1100, h=1080):
     rnd = random.Random(seed)
-    s = SVG(w, h)
+    s = SVG(w, h, pad_top=90, pad_side=90)
     s.path(smooth_path([(90, h), (60, 600), (110, 380), (260, 300), (w / 2, 280), (w - 260, 300), (w - 110, 380), (w - 60, 600), (w - 90, h)], closed=False) + " Z", "#2c4a35")
     for i in range(9):
         x = rnd.uniform(150, w - 150)
