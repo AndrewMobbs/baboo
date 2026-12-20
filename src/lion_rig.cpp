@@ -175,7 +175,7 @@ void LionRig::update_pose(float dt) {
 		float bounce = std::cos(2.0f * TAU * (phase - 0.06f));
 		hip_y += ga * 5.0f * bounce;
 		sh_y += ga * 5.0f * bounce;
-		half_len += ga * (16.0f * std::cos(P - TAU * 0.30f) + 4.0f);
+		half_len += ga * (7.0f * std::cos(P - TAU * 0.30f) + 2.0f); // gentle: a big stretch reads as rubbery
 		hip_y += ga * 6.0f; // running crouch
 		sh_y += ga * 10.0f;
 	}
@@ -192,8 +192,8 @@ void LionRig::update_pose(float dt) {
 	// leap: body stretched, pitched with vertical velocity
 	Vector2 a_c(0.0f, -118.0f);
 	float a_pitch = vy_n * 0.25f;
-	Vector2 a_hip = a_c + rot(Vector2(-94.0f, 2.0f), a_pitch);
-	Vector2 a_sh = a_c + rot(Vector2(94.0f, -4.0f), a_pitch);
+	Vector2 a_hip = a_c + rot(Vector2(-91.0f, 2.0f), a_pitch);
+	Vector2 a_sh = a_c + rot(Vector2(91.0f, -4.0f), a_pitch);
 	// sphinx: haunches folded, chest low, forelegs out in front
 	Vector2 l_hip(-82.0f, -46.0f), l_sh(74.0f, -70.0f + breathe * 1.5f);
 
@@ -202,7 +202,7 @@ void LionRig::update_pose(float dt) {
 	Vector2 sp = shoulder - hip;
 	pitch = std::atan2(sp.y, sp.x);
 	Vector2 n = Vector2(sp.y, -sp.x).normalized();
-	float arch = 3.0f + ga * 14.0f * std::cos(P - TAU * 0.80f) - wa * 2.0f + air * vy_n * 4.0f + lie * 2.0f;
+	float arch = 3.0f + ga * 7.0f * std::cos(P - TAU * 0.80f) - wa * 2.0f + air * vy_n * 4.0f + lie * 2.0f;
 	spine_ctrl = (hip + shoulder) * 0.5f + n * arch;
 	tail_base = hip + rot(Vector2(-30.0f, -14.0f), pitch);
 
