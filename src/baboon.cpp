@@ -87,6 +87,17 @@ void Baboon::knockback(Vector2 v, float stun) {
 	stun_timer = Math::max(stun_timer, stun);
 }
 
+void Baboon::knock_off_bough() {
+	const Vector2 p = get_position();
+	if (move_state != MOVE_NORMAL || !level || !level->tree_platform_at(p.x, p.y, 6.0f)) {
+		return;
+	}
+	drop_y = p.y;
+	regrab_block = Math::max(regrab_block, 0.5f);
+	set_collision_mask(1);
+	set_position(p + Vector2(0.0f, 2.0f));
+}
+
 bool Baboon::hurt(float amount) {
 	if (hurt_timer > 0.0f || amount <= 0.0f) {
 		return false;
@@ -643,6 +654,7 @@ void Baboon::_physics_process(double p_delta) {
 	regrab_block = Math::max(0.0f, regrab_block - dt);
 	swim_block = Math::max(0.0f, swim_block - dt);
 	hurt_timer = Math::max(0.0f, hurt_timer - dt);
+	alarm_hold = Math::max(0.0f, alarm_hold - dt);
 	stun_timer = Math::max(0.0f, stun_timer - dt);
 	display_cool = Math::max(0.0f, display_cool - dt);
 	float display_prev = display_t;

@@ -197,6 +197,8 @@ bool Level::load(const String &p_path) {
 				leopard_spawns.push_back(Vector2((x + 0.5f) * TILE, (y + 1) * TILE - 1.0f));
 			} else if (at(x, y) == 'N') {
 				croc_spawns.push_back(Vector2((x + 0.5f) * TILE, (y + 0.5f) * TILE));
+			} else if (at(x, y) == 'R') {
+				python_spawns.push_back(Vector2((x + 0.5f) * TILE, (y + 0.5f) * TILE));
 			}
 		}
 	}
@@ -467,6 +469,7 @@ void Level::build_trees() {
 			const int index = (int)trunks.size();
 			t->generate(sp, (int64_t)x * 7919 + y * 104729 + sp * 31, index);
 			trunks.push_back(t->trunk);
+			species.push_back(sp);
 			for (const TreePlatform &p : t->platforms) {
 				tree_platforms.push_back(p);
 				CollisionShape2D *cs = memnew(CollisionShape2D);

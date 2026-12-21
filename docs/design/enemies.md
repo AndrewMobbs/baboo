@@ -193,7 +193,7 @@ in the nearest tree):
   down and goes home). A baboon on a low bough below the fork is followed
   down the trunk; one within reach of the ground is struck from below.
 - **The display** (at its fiercest, facing it, within ~700 px) stops it for
-  2 s, crouched and snarling; then it presses on regardless for 4 s. Not
+  2.5 s, crouched and snarling; then it presses on regardless for 4 s. Not
   while it's lying up or in mid-pounce.
 
 ### Cheetah
@@ -335,6 +335,36 @@ the lion through `BigCat` / `CatRig`, checked against photos):
 - **The baboon notices**: when one is near, the baboon pauses, stares and
   barks. That's realistic and teaches the player to watch the character.
 
+**As built:**
+
+- Looks, from reference photos: a heavy body (as deep as the baboon's), olive-
+  brown with dark saddle blotches rimmed in pale gold over the back, smaller
+  dark spots low on the flank, a pale belly; the head barely wider than the
+  neck, with a dark spearhead on the crown, a thin pale line from the snout
+  over the eye, a dark band from the eye back to the jaw, a dark wedge under
+  the eye, pale lips with heat pits, and a slit pupil. About 4.5 m long.
+- **Lies up along a bough**, the forebody stretched along it toward the
+  trunk and the rest draped off the outer end in a hanging loop, the tail
+  tucked under. 'R' markers in the map put one on the nearest bough, draped
+  off its end nearer the marker. One per level, each on a fruit-bearing bough
+  of the tall Ficus sur where the forest begins, so it guards fruit.
+- **Hard to see:** it lies still in the leaves, a few of the tree's leaves
+  hanging over it (they stir when it moves). The tells: a tongue flick now and
+  then, the loop slowly shifting.
+- **The baboon spots it first** (about 520 px away): it stops sitting, stares
+  at it (head turned up or down to it, if it's ahead) and gives the two-note
+  alarm bark, mouth open and brows flashed, again every few seconds.
+- **Raises the S** at about 380 px: the forebody lifted in a striking S, the
+  head following the baboon, the tongue flicking often.
+- **Strikes** at a baboon within about 225 px of where the forebody leaves
+  the bough. The tell: the S draws tighter for 0.4 s. Then it is committed,
+  and lunges, jaws wide, where the baboon will be. The jaws reach about
+  250 px. A bite is 0.3 health, and tears the baboon off the bough (or the
+  trunk). It can't be scared, and it never leaves its bough.
+- **Baiting:** edge into range, skip back at the tell and the strike falls
+  short. Drawing back and gathering itself takes about 1.5 s more: the window
+  to get past it, or to its fruit, and back.
+
 ## Possible later addition
 
 - **Crowned eagle**: really does take young primates in forest canopies. A
@@ -348,4 +378,4 @@ the lion through `BigCat` / `CatRig`, checked against photos):
    behaviour. This proves out the caught / health rules and the telegraphing.
    (Done: first pass, tuning values above.)
 3. Fierce display action (done), then the cheetah (done: the pure timing test).
-4. Leopard (done), then water and swimming (done), crocodile (done), python.
+4. Leopard (done), then water and swimming (done), crocodile (done), python (done).

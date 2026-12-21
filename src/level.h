@@ -39,6 +39,9 @@ public:
 	const std::vector<Vector2> &get_leopard_spawns() const { return leopard_spawns; }
 	// 'N' markers: crocodiles (cell centre, above the river they live in)
 	const std::vector<Vector2> &get_croc_spawns() const { return croc_spawns; }
+	// 'R' markers: rock pythons (cell centre; they lie up on the nearest bough,
+	// the body draped off its end nearer the marker)
+	const std::vector<Vector2> &get_python_spawns() const { return python_spawns; }
 	int get_width_px() const { return width * TILE; }
 	int get_height_px() const { return height * TILE; }
 	// 0 = savannah, 1 = forest, smooth across the transition
@@ -69,6 +72,8 @@ public:
 	const TreePlatform *bough_beside(const TreeTrunk &t, int side, float feet_y, float tol) const;
 	const std::vector<FruitSpot> &get_fruit_spots() const { return fruit_spots; }
 	const std::vector<TreePlatform> &get_tree_platforms() const { return tree_platforms; }
+	// TreeSpecies of the tree with this index (TreePlatform::tree)
+	int tree_species(int p_tree) const { return p_tree >= 0 && p_tree < (int)species.size() ? species[p_tree] : 0; }
 
 	// --- water ('~' cells, world coordinates) ---
 	// The water surface over x (it sits a little below the top of the first
@@ -95,6 +100,7 @@ private:
 	std::vector<Vector2> cheetah_spawns;
 	std::vector<Vector2> leopard_spawns;
 	std::vector<Vector2> croc_spawns;
+	std::vector<Vector2> python_spawns;
 	Ref<RandomNumberGenerator> rng;
 	Ref<Shader> haze_shader;
 
@@ -114,6 +120,7 @@ private:
 
 	std::vector<TreePlatform> tree_platforms;
 	std::vector<TreeTrunk> trunks;
+	std::vector<int> species; // per tree
 	std::vector<FruitSpot> fruit_spots;
 
 	Ref<Texture2D> tex(const String &p_name);

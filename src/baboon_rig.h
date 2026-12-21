@@ -121,6 +121,9 @@ private:
 	// the flinch, and a brief shudder
 	float hurt_t = 10.0f, grim = 0.0f, cower = 0.0f, shudder = 0.0f;
 
+	// alarm (a python spotted): how alert, time since it began, the brow flash
+	// of each bark, and the head turned toward it
+	float alert = 0.0f, alarm_t = 0.0f, bark_flash = 0.0f, alarm_pitch = 0.0f;
 	int seen_jumps = 0, seen_lands = 0, seen_hurts = 0;
 	float step_dust_phase = 0.0f;
 

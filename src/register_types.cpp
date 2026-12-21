@@ -15,6 +15,8 @@
 #include "leopard.h"
 #include "water.h"
 #include "crocodile.h"
+#include "python_rig.h"
+#include "rock_python.h"
 #include "croc_rig.h"
 #include "leopard_rig.h"
 #include "big_cat.h"
@@ -61,6 +63,8 @@ static void initialize_baboo(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(WaterFx);
 	GDREGISTER_CLASS(CrocRig);
 	GDREGISTER_CLASS(Crocodile);
+	GDREGISTER_CLASS(PythonRig);
+	GDREGISTER_CLASS(RockPython);
 	GDREGISTER_CLASS(Game);
 }
 

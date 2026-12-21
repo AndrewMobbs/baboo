@@ -212,6 +212,39 @@ void BaboonRig::update_pose(float dt) {
 	cower = smoothstep(0.08f, 0.30f, hurt_t) * (1.0f - smoothstep(0.65f, 1.15f, hurt_t));
 	shudder = 1.0f - smoothstep(0.0f, 0.55f, hurt_t);
 
+	// --- alarm: a python spotted. It stops to stare and gives the two-note
+	// alarm bark (each a sharp open-mouthed call with the brows flashed),
+	// again every few seconds while it can see it ---
+	{
+		const bool on = body->alarm_hold > 0.0f && !swimming;
+		if (on) {
+			if (alert < 0.05f) {
+				alarm_t = 0.0f;
+			}
+			const float prev = std::fmod(alarm_t, 2.8f);
+			alarm_t += dt;
+			const float ph = std::fmod(alarm_t, 2.8f);
+			for (float b : { 0.12f, 0.42f }) {
+				if ((prev < b && ph >= b) || (ph < prev && b <= ph)) {
+					mouth = Math::max(mouth, 0.7f);
+					bark_flash = 1.0f;
+					head_ang_v -= 3.0f;
+					squash_v += 1.5f;
+				}
+			}
+			idle_time = Math::min(idle_time, 0.5f); // up on all fours, not sitting
+			// the head turned to it, if it's ahead (it can't look back over its shoulder)
+			Vector2 g = to_local(body->alarm_at) - head_pos;
+			float pitch = 0.0f;
+			if (g.x > 10.0f) {
+				pitch = Math::clamp(std::atan2(g.y, g.x), -0.6f, 0.45f);
+			}
+			alarm_pitch = damp(alarm_pitch, pitch, 6.0f, dt);
+		}
+		alert = damp(alert, on ? 1.0f : 0.0f, on ? 8.0f : 1.5f, dt);
+		bark_flash = Math::max(0.0f, bark_flash - dt * 4.0f);
+	}
+
 	// --- fierce display: gather, lunge and slap, eyebrow flash, canine yawn ---
 	{
 		const float u = body->display_t;
@@ -410,7 +443,8 @@ void BaboonRig::update_pose(float dt) {
 			- sit * 0.12f + look - skid * 0.25f + lean * 0.10f
 			+ wallk * 1.0f // on a wall, look up the trunk rather than at the sky
 			- d_yawn * 0.55f - dsp * 0.08f + slap_lift * 0.15f // display: head thrown up for the yawn
-			+ cower * 0.22f; // hit: head ducked
+			+ cower * 0.22f // hit: head ducked
+			+ alert * alarm_pitch * 0.8f; // staring at a danger
 	head_target = lerpf(head_target, -0.25f, mantle_w); // look over the edge
 	head_target -= swimk * (0.22f + 0.25f * sinkk);    // nose out of the water
 	spring(head_ang, head_ang_v, head_target, 3.0f, 0.6f, dt);
@@ -427,8 +461,8 @@ void BaboonRig::update_pose(float dt) {
 	if (sinkk > 0.3f) {
 		mouth = Math::max(mouth, 0.5f * sinkk);
 	}
-	brow = damp(brow, (air * (vy_n < 0 ? 1.0f : 0.4f) + skid * 0.6f + mantle_w * 0.5f + d_flash * 1.7f + dsp * 0.3f) * (1.0f - grim) - grim * 0.7f,
-			d_flash > 0.0f || grim > 0.0f ? 20.0f : 8.0f, dt); // a hit knits the brow down
+	brow = damp(brow, (air * (vy_n < 0 ? 1.0f : 0.4f) + skid * 0.6f + mantle_w * 0.5f + d_flash * 1.7f + dsp * 0.3f + bark_flash * 1.4f) * (1.0f - grim) - grim * 0.7f,
+			d_flash > 0.0f || grim > 0.0f || bark_flash > 0.0f ? 20.0f : 8.0f, dt); // a hit knits the brow down
 	ear_twitch = Math::max(0.0f, ear_twitch - dt * 6.0f);
 	if (idle && std::fmod(t, 3.7f) < dt) {
 		ear_twitch = 1.0f;

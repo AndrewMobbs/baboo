@@ -16,6 +16,7 @@ class Lion;
 class Cheetah;
 class Leopard;
 class Crocodile;
+class RockPython;
 
 // Root node: sets up input, builds the level, spawns the player and camera.
 // Command-line (after `--`): --demo[=climb|ledge]  runs a scripted input sequence (for capture)
@@ -47,6 +48,14 @@ class Crocodile;
 //                            --demo=croc-bank|croc-swim|croc-escape  (use with --start=190): stand at the
 //                              river's edge and get lunged at / jump in and dawdle (death roll) / jump in
 //                              short and swim hard for the far bank
+//                            --python[=<tile column>]  a rock python (on the bough nearest that column,
+//                              default the start's) looping through its behaviours
+//                            --no-pythons  leave out the level's pythons
+//                            --python-log  print the pythons' state changes
+//                            --watch=python  centre the camera on the (first) python
+//                            --demo=python|python-bait  (use with --at=13640,1500, the fork under the level 1
+//                              python): leap up onto its bough and get bitten / edge in, skip back at its tell so
+//                              the strike falls short, then go up while it gathers itself
 //                            --level=<n>  start on levels/level<n>.txt (default 1)
 //                            --fruit-test[=<n>]  take all the fruit but the <n> pieces nearest the start
 //                              (default 1; 0 ends the level at once), to test the level's end
@@ -84,6 +93,7 @@ private:
 	std::vector<Cheetah *> cheetahs;
 	std::vector<Leopard *> leopards;
 	std::vector<Crocodile *> crocs;
+	std::vector<RockPython *> pythons;
 	Ref<ShaderMaterial> sky_mat;
 	// levels
 	static int next_level;   // set when a level ends; the reloaded scene starts on it (0: from args)
@@ -111,6 +121,8 @@ private:
 
 	void step_cheetah_demo(float dt);
 	void step_leopard_demo(float dt);
+	void step_python_demo(float dt);
+	int demo_phase = 0;
 	void setup_input();
 	void setup_sky();
 	void setup_hud();

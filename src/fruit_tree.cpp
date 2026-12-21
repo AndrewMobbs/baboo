@@ -68,6 +68,17 @@ const Style STYLES[4] = {
 	{ 0x6e5c49, 0x54453a, 0x3a2f26, 0x7c9a42, 0x5d7932, 0xa0bc60, 220, 270, 32, 38, 0.35f, 345, 330, 20, 32, 95, 9, 2, false, 1.05f, 5 },
 };
 
+} // namespace
+
+void godot::tree_leaf_colors(int species, Color &r_leaf, Color &r_shade, Color &r_light) {
+	const Style &st = STYLES[species < 0 || species > 3 ? 0 : species];
+	r_leaf = hex(st.leaf);
+	r_shade = hex(st.leaf_shade);
+	r_light = hex(st.leaf_light);
+}
+
+namespace {
+
 Vector2 bez(const Vector2 &a, const Vector2 &c, const Vector2 &b, float t) {
 	float u = 1.0f - t;
 	return a * (u * u) + c * (2.0f * u * t) + b * (t * t);

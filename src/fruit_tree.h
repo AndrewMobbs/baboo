@@ -28,6 +28,9 @@ struct TreeTrunk {
 	int tree;
 };
 
+// The leaf colours of a species' crown (for things drawn among its leaves).
+void tree_leaf_colors(int species, Color &r_leaf, Color &r_shade, Color &r_light);
+
 struct FruitSpot {
 	Vector2 pos; // world
 	int kind;    // TreeSpecies of the fruit

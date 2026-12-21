@@ -7,6 +7,7 @@
 #include "cheetah.h"
 #include "leopard.h"
 #include "crocodile.h"
+#include "rock_python.h"
 
 #include <godot_cpp/classes/canvas_layer.hpp>
 #include <godot_cpp/classes/color_rect.hpp>
@@ -180,6 +181,8 @@ void Game::_ready() {
 	bool no_leopards = false, leopard_log = false, watch_leopard = false;
 	int croc_col = -1;
 	bool no_crocs = false, croc_log = false, watch_croc = false;
+	int python_col = -1;
+	bool no_pythons = false, python_log = false, watch_python = false;
 	auto ground_at = [&](int col) {
 		int row = 0; // the first ground in that column
 		while (row < level->get_height_px() / Level::TILE && !level->is_solid_cell(col, row)) {
@@ -231,6 +234,16 @@ void Game::_ready() {
 			croc_log = true;
 		} else if (a == "--watch=croc") {
 			watch_croc = true;
+		} else if (a == "--python") {
+			python_col = 0;
+		} else if (a.begins_with("--python=")) {
+			python_col = a.substr(9).to_int();
+		} else if (a == "--no-pythons") {
+			no_pythons = true;
+		} else if (a == "--python-log") {
+			python_log = true;
+		} else if (a == "--watch=python") {
+			watch_python = true;
 		} else if (a == "--leopard-log") {
 			leopard_log = true;
 		} else if (a == "--watch=leopard") {
@@ -400,6 +413,32 @@ void Game::_ready() {
 		camera->watch = crocs[0];
 	}
 
+	// rock pythons: in front of the trees they lie up in, behind the baboon
+	auto add_python = [&](Vector2 at) {
+		RockPython *c = memnew(RockPython);
+		c->set_name("Python");
+		c->set_position(at);
+		c->set_level(level);
+		c->set_z_index(1);
+		add_child(c);
+		pythons.push_back(c);
+		return c;
+	};
+	if (python_col >= 0) {
+		// a demonstration python looping through its behaviours
+		const int col = python_col > 0 ? python_col : Level::cell_of(spawn.x);
+		add_python(ground_at(col) + Vector2(0.0f, -300.0f))->showcase = true;
+	} else if (!no_pythons) {
+		for (const Vector2 &p : level->get_python_spawns()) {
+			RockPython *c = add_python(p);
+			c->set_target(player);
+			c->log_ai = python_log;
+		}
+	}
+	if (watch_python && !pythons.empty()) {
+		camera->watch = pythons[0];
+	}
+
 	fruit_set = memnew(FruitSet);
 	fruit_set->set_name("Fruit");
 	fruit_set->set_z_index(3);
@@ -561,6 +600,9 @@ void Game::_ready() {
 			{ 0.5f, "move_right", true }, { 1.1f, "jump", true }, { 1.4f, "jump", false },
 			{ 5.0f, "move_right", false },
 		};
+	} else if (demo && demo_name.begins_with("python")) {
+		// python demos script themselves from the python's state (step_python_demo)
+		demo_steps = {};
 	} else if (demo && demo_name.begins_with("leopard")) {
 		// leopard demos script themselves from the leopard's state (step_leopard_demo)
 		demo_steps = {};
@@ -626,6 +668,95 @@ void Game::step_cheetah_demo(float dt) {
 }
 
 // Leopard demos, from the leopard's state: walk left toward its tree until it
+// Python demos (start with --at just out of its reach, e.g. on the fork below
+// its bough), facing it:
+// - python: leap up onto its bough, into its reach (bitten, knocked off)
+// - python-bait: edge in until it draws back to strike, skip back out of reach,
+//   then while it draws back after the miss, jump up onto its bough for the
+//   fruit, and back down
+void Game::step_python_demo(float dt) {
+	Input *in = Input::get_singleton();
+	const RockPython *c = pythons[0];
+	const float base_x = c->get_position().x;
+	static int toward = 1; // toward the python, fixed at the start
+	if (demo_phase == 0) {
+		toward = player->get_position().x < base_x ? 1 : -1;
+	}
+	const char *in_act = toward > 0 ? "move_right" : "move_left";
+	const char *out_act = toward > 0 ? "move_left" : "move_right";
+	if (c->ai != demo_ck_ai) {
+		demo_ck_ai = c->ai;
+		demo_ck_t = 0.0f;
+		UtilityFunctions::print("python demo t ", demo_t, " python ai ", c->ai, " baboon x ", player->get_position().x, " health ", player->health,
+				" fruit ", fruit_set->get_collected());
+	} else {
+		demo_ck_t += dt;
+	}
+	switch (demo_phase) {
+		case 0:
+			player->facing = toward;
+			demo_phase = 1;
+			break;
+		case 1: // wait for it to rise, then edge in
+			if (c->ai == RockPython::AI_WATCH && c->cock > 0.9f && demo_t > 3.2f) { // (after the level banner)
+				in->action_press(in_act);
+				if (demo_name == "python") {
+					in->action_press("jump");
+				}
+				demo_phase = 2;
+				demo_ck_t = 0.0f;
+			}
+			break;
+		case 2:
+			if (demo_name == "python-bait" && c->ai == RockPython::AI_DRAW) {
+				in->action_release(in_act); // it draws back to strike: skip back out
+				in->action_press(out_act);
+				demo_phase = 3;
+			} else if (demo_name == "python") {
+				if (demo_ck_t > 0.3f) {
+					in->action_release("jump");
+				}
+				if (demo_ck_t > 0.45f || player->hurt_timer > 0.0f) {
+					in->action_release(in_act); // up on the bough: stand there
+				}
+				if (player->hurt_timer > 0.0f) {
+					demo_phase = 9;
+				}
+			}
+			break;
+		case 3:
+			if (c->ai == RockPython::AI_RECOIL) { // drawing back: up onto its bough
+				in->action_release(out_act);
+				in->action_press(in_act);
+				in->action_press("jump");
+				demo_phase = 4;
+				demo_ck_t = 0.0f;
+			}
+			break;
+		case 4:
+			if (demo_ck_t > 0.3f) {
+				in->action_release("jump");
+			}
+			if (demo_ck_t > 0.75f) { // and back out
+				in->action_release(in_act);
+				in->action_press(out_act);
+				demo_phase = 5;
+				demo_ck_t = 0.0f;
+			}
+			break;
+		case 5:
+			if (demo_ck_t > 0.6f) {
+				in->action_release(out_act);
+				UtilityFunctions::print("python demo done t ", demo_t, " baboon x ", player->get_position().x, " health ", player->health, " fruit ",
+						fruit_set->get_collected());
+				demo_phase = 9;
+			}
+			break;
+		default:
+			break;
+	}
+}
+
 // notices; then stand (and get caught), or display as it charges and gallop
 // away; or start out on the thin end of a bough of its tree.
 void Game::step_leopard_demo(float dt) {
@@ -723,6 +854,9 @@ void Game::_process(double p_delta) {
 	}
 	if (demo && demo_name.begins_with("leopard") && !leopards.empty()) {
 		step_leopard_demo((float)p_delta);
+	}
+	if (demo && demo_name.begins_with("python") && !pythons.empty()) {
+		step_python_demo((float)p_delta);
 	}
 	if (demo && (demo_name.begins_with("swim") || demo_name.begins_with("croc"))) {
 		static int last_state = -1;

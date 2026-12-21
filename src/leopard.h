@@ -46,7 +46,7 @@ public:
 	float fork_room = 15.0f;    // how far from the trunk's centre it goes on the fork: the thick wood
 	float hit_damage = 0.3f;
 	float reach_height = 165.0f; // above its feet: from the ground this covers a baboon on a low bough
-	float pause_time = 2.0f;    // a display stops it this long
+	float pause_time = 2.5f;    // a display stops it this long
 	float pause_immune = 4.0f;  // then it presses on regardless for this long
 	float perch_give_up = 12.0f; // up the tree with the baboon out of reach
 	float ignore_time = 12.0f;  // after giving up

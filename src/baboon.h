@@ -112,6 +112,14 @@ public:
 	float sink_t = 0.0f;
 	float swim_t = 0.0f;   // time in the water (paddle phase, bob)
 	int splash_count = 0;  // latched: entered the water
+	// A danger it has spotted (a python in the leaves): while alarm_hold > 0
+	// the rig stops to stare at alarm_at and gives the alarm bark.
+	Vector2 alarm_at;
+	float alarm_hold = 0.0f;
+	void alarm(Vector2 p_at) {
+		alarm_at = p_at;
+		alarm_hold = 0.25f;
+	}
 
 	// in the water (swimming, or held there by a crocodile)
 	bool is_swimming() const { return move_state == MOVE_SWIM || move_state == MOVE_SEIZED; }
@@ -129,6 +137,8 @@ public:
 	bool hurt(float amount);
 	// Throw the baboon (off a wall or trunk too) and ignore input briefly.
 	void knockback(Vector2 v, float stun = 0.35f);
+	// Out on a tree bough: fall through it (a python's bite tears it loose).
+	void knock_off_bough();
 	bool is_displaying() const { return display_t >= 0.0f; }
 	// 1 while the display is at its fiercest (slap through the canine yawn):
 	// the window enemies that can be scared react to. 0 otherwise.
