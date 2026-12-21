@@ -20,6 +20,9 @@ constexpr float LUNGE_TIME = 0.26f, LUNGE_SNAP = 0.19f;
 constexpr float HOLD_TIME = 0.3f, RETURN_TIME = 0.7f;
 constexpr float BITE_TIME = 0.22f, BITE_SNAP = 0.14f;
 constexpr float DIVE_TIME = 2.0f;
+// where the jaws are at the top of a lunge (bend() with rise 1, fwd 45, at
+// BITE_X), ahead of the node: lined up under a baboon on a log
+constexpr float LUNGE_AHEAD = 190.0f;
 
 float approach(float v, float target, float step) {
 	return v < target ? Math::min(v + step, target) : Math::max(v - step, target);
@@ -135,6 +138,15 @@ bool Crocodile::bank_target() const {
 	return d > -70.0f && d < 120.0f && bp.y > surf - lunge_reach_up && bp.y < surf + 20.0f;
 }
 
+// A baboon out on a log (a one-way platform) over the river, low enough to reach.
+bool Crocodile::log_target() const {
+	if (!target || target->is_swimming() || target->hurt_timer > 0.0f) {
+		return false;
+	}
+	const Vector2 bp = target->get_position();
+	return bp.x > x0 + 8.0f && bp.x < x1 - 8.0f && bp.y > surf - lunge_reach_up && bp.y < surf - 8.0f;
+}
+
 // Are the jaws (at the bite point) on the baboon's body box?
 bool Crocodile::jaws_on_baboon(float slack) const {
 	if (!target) {
@@ -227,7 +239,16 @@ void Crocodile::_physics_process(double p_delta) {
 			sub_t = 0.22f;
 			int side = showcase ? show_side : (bp.x > mid ? 1 : -1);
 			want_face(side);
-			move_to(facing > 0 ? hi(facing) : lo(facing), watch_speed, dt);
+			// a baboon out on a log: get under it (jaws reaching to where it stands)
+			// and burst up; otherwise shadow it to the nearer bank
+			const bool on_log = !showcase && log_target();
+			bool log_lined_up = false;
+			if (on_log) {
+				move_to(Math::clamp(bp.x - facing * LUNGE_AHEAD, lo(facing), hi(facing)), log_speed, dt);
+				log_lined_up = std::abs(get_position().x + facing * LUNGE_AHEAD - bp.x) < 40.0f;
+			} else {
+				move_to(facing > 0 ? hi(facing) : lo(facing), watch_speed, dt);
+			}
 			if (in_river) {
 				react += dt;
 				if (react >= react_watch) {
@@ -239,7 +260,8 @@ void Crocodile::_physics_process(double p_delta) {
 			far_t = near ? 0.0f : far_t + dt;
 			if (!showcase && far_t > 3.0f) {
 				set_ai(AI_LURK);
-			} else if (cooldown <= 0.0f && facing == side && (showcase ? ai_t > 2.0f && head_at_wall() : bank_target())) {
+			} else if (cooldown <= 0.0f && facing == side
+					&& (showcase ? ai_t > 2.0f && head_at_wall() : on_log ? log_lined_up : bank_target())) {
 				set_ai(AI_TENSE);
 			}
 			break;

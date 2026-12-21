@@ -28,7 +28,7 @@ class Crocodile : public Node2D {
 public:
 	enum AI {
 		AI_LURK = 0,   // patrolling slowly, eyes up
-		AI_WATCH,      // a baboon is near: shadow it to the nearer bank
+		AI_WATCH,      // a baboon is near: shadow it to the nearer bank (or get under it on a log)
 		AI_TENSE,      // the tell: sinks a little, tail curls
 		AI_LUNGE,      // bursts up at the bank, jaws open, snaps
 		AI_HOLD,       // jaws shut, still reared
@@ -48,6 +48,7 @@ public:
 	// --- tuning ---
 	float patrol_speed = 24.0f;
 	float watch_speed = 75.0f;
+	float log_speed = 120.0f;   // getting under a baboon out on a log
 	float chase_speed = 175.0f; // the baboon swims at 110
 	float notice_dist = 520.0f; // from the river's banks
 	float lunge_reach_up = 128.0f; // a bank this far above the surface is too high
@@ -106,6 +107,7 @@ private:
 	int show_side = 1;
 
 	void set_ai(int s);
+	bool log_target() const;
 	float lo(int f) const; // node x range keeping the body inside the river
 	float hi(int f) const;
 	bool head_at_wall() const;

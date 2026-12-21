@@ -24,13 +24,28 @@
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/core/math.hpp>
 
+#include <algorithm>
+
 using namespace godot;
 
 int Game::next_level = 0;
 
 namespace {
+// level 0 is the demo level (every feature, for development); 1.. are the game
 String level_path(int n) {
-	return vformat("res://levels/level%d.txt", n);
+	return n == 0 ? String("res://levels/demo.txt") : vformat("res://levels/level%d.txt", n);
+}
+
+// showcase and scripted-demo arguments are written against the demo level's map,
+// so they start there unless --level says otherwise
+bool is_demo_arg(const String &a) {
+	static const char *const pre[] = { "--demo", "--lion", "--cheetah", "--leopard", "--croc", "--python", "--watch=", "--start=", "--at=" };
+	for (const char *p : pre) {
+		if (a.begins_with(p)) {
+			return true;
+		}
+	}
+	return false;
 }
 
 const char *SKY_SHADER = R"(
@@ -151,21 +166,29 @@ void Game::_ready() {
 	level = memnew(Level);
 	level->set_name("Level");
 	add_child(level);
-	// which level: the one the last level ended into, else --level=<n>, else 1
+	// which level: the one the last level ended into, else --level=<n|demo>, else
+	// the demo level when a showcase/demo argument is given, else 1
 	{
 		PackedStringArray pre = OS::get_singleton()->get_cmdline_user_args();
+		int chosen = -1;
+		bool demo_args = false;
 		for (int i = 0; i < pre.size(); i++) {
 			if (pre[i].begins_with("--level=")) {
-				level_num = Math::max(1, (int)pre[i].substr(8).to_int());
+				String v = pre[i].substr(8);
+				chosen = v == "demo" ? 0 : Math::max(0, (int)v.to_int());
+			} else if (is_demo_arg(pre[i])) {
+				demo_args = true;
 			}
 		}
+		level_num = chosen >= 0 ? chosen : (demo_args ? 0 : 1);
 		if (next_level > 0) {
 			level_num = next_level;
 		}
 		if (!FileAccess::file_exists(level_path(level_num))) {
 			level_num = 1;
 		}
-		last_level = !FileAccess::file_exists(level_path(level_num + 1));
+		// the demo level leads into level 1, so it is never the last
+		last_level = level_num > 0 && !FileAccess::file_exists(level_path(level_num + 1));
 	}
 	level->load(level_path(level_num));
 
@@ -271,7 +294,14 @@ void Game::_ready() {
 		} else if (a == "--player-log") {
 			player_log = true;
 		} else if (a.begins_with("--jump-at=")) {
-			demo_jump_at = a.substr(10).to_float();
+			PackedStringArray ts = a.substr(10).split(",");
+			demo_jump_at = ts[0].to_float();
+			demo_jumps.clear();
+			for (const String &s : ts) {
+				demo_jumps.push_back(s.to_float());
+			}
+		} else if (a.begins_with("--hold=")) {
+			demo_hold = a.substr(7).to_float();
 		}
 	}
 
@@ -448,7 +478,7 @@ void Game::_ready() {
 	setup_hud();
 	{
 		String t = level->get_title();
-		hud->show_banner(vformat("Level %d", level_num), t, String(), 2.6f);
+		hud->show_banner(level_num == 0 ? String("Demo level") : vformat("Level %d", level_num), t, String(), 2.6f);
 		UtilityFunctions::print("level ", level_num, " (", t, "): ", fruit_set->get_total(), " fruit");
 		if (OS::get_singleton()->get_cmdline_user_args().has("--dump-trees")) {
 			// design aid: where the climbable trees' trunks and boughs are
@@ -566,6 +596,14 @@ void Game::_ready() {
 			{ demo_jump_at, "jump", true }, { demo_jump_at + 0.3f, "jump", false },
 			{ demo_jump_at + 1.5f, "move_right", false },
 		};
+	} else if (demo && demo_name == "cross") {
+		// level testing: trot right for --hold seconds, jumping at each --jump-at time
+		demo_steps = { { 0.3f, "move_right", true }, { demo_hold, "move_right", false } };
+		for (float t : demo_jumps) {
+			demo_steps.push_back({ t, "jump", true });
+			demo_steps.push_back({ t + 0.3f, "jump", false });
+		}
+		std::sort(demo_steps.begin(), demo_steps.end(), [](const DemoStep &x, const DemoStep &y) { return x.t < y.t; });
 	} else if (demo && demo_name == "drop") {
 		// press down: on a bough (start there with --at), drop through it
 		demo_steps = {
@@ -873,7 +911,7 @@ void Game::_process(double p_delta) {
 		level_done_t = 0.0f;
 		player->hurt_timer = 1.0e6f; // safe now: nothing can touch the baboon
 		const String sub = vformat("All %d fruit gathered", fruit_set->get_total());
-		hud->show_banner(last_level ? String("You've finished the game!") : vformat("Level %d complete!", level_num), sub,
+		hud->show_banner(last_level ? String("You've finished the game!") : (level_num == 0 ? String("Demo level complete!") : vformat("Level %d complete!", level_num)), sub,
 				last_level ? String("Press Space to play again") : String("Press Space for the next level"), -1.0f, 1.2f);
 	}
 	if (level_done) {

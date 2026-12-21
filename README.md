@@ -22,20 +22,35 @@ Controls: ←/→ or A/D trot · double-tap and hold a direction to gallop · Sp
 | `tools/gen_tiles.py` | Generates the terrain atlas `game/assets/tiles/terrain.png` |
 | `tools/gen_svg.py` | Generates all scenery/prop SVGs in `game/assets/{props,bg}` |
 | `tools/capture.sh` | Records frames offscreen (`tools/capture.sh capture/x 300 --demo --closeup`) |
+| `tools/levels/` | Level builder and checker (`build_levels.py`, `levelkit.py`) and whole-level schematics (`preview.py`) |
 
 The baboon has no sprite sheets: it is drawn and animated procedurally every frame (distance-driven gait that blends a diagonal-pair trot into a bounding gallop, IK limbs, spring-simulated tail/head, squash & stretch, idle sitting, blinking).
 
 ## Levels
 
-A level ends when all its fruit is gathered: a banner says so, and Space moves on to the next level (`levels/level<n>.txt`), or back to level 1 after the last. Level 1 is *Savannah into forest*, with a rock python lying up in the first tall Ficus sur of the forest. Level 2, *Kopjes and rivers*, has a leopard on a rocky kopje, a lion between two rivers, a great crocodile river too wide to jump that you cross by leaping between the boughs of the fig and tamarind leaning over it from either bank, the cheetah plain, and a forest with a rock python in its first tall fig, a second croc river and a second leopard. A level can have any number of each predator, each hunting its own stretch of ground. Tree shapes are seeded by map cell, so moving a fruit tree changes its boughs: use `--dump-trees` to see where they reach.
+A level ends when all its fruit is gathered: a banner says so, and Space moves on to the next level (`levels/level<n>.txt`), or back to level 1 after the last. The game has six levels. Each brings in one new predator or kind of ground, and the toughest threat in a level is toward its far end:
+
+1. *First fruit*: savannah, no predators, no water.
+2. *Across the streams*: rivers, and a lion.
+3. *The long grass*: the cheetah plain.
+4. *Crocodile river*: crocodiles, an island and a log crossing.
+5. *The forest edge*: the forest and rock pythons.
+6. *Kopjes and rivers*: the great river crossed on boughs, and the leopard.
+
+See [docs/design/levels.md](docs/design/levels.md) for the design and for puzzle ideas.
+
+The **demo level** (`levels/demo.txt`, *Savannah into forest*) is for development: it shows every feature in one map. Load it with `--level=demo`. The showcase and scripted-demo arguments below start on it by default, and the columns and positions they mention are its own. Finishing it leads into level 1.
+
+A level can have any number of each predator, each hunting its own stretch of ground. The levels are built by `tools/levels/build_levels.py` from a recipe for each level. Edit the recipe, then rerun it; it checks each level before writing it. `tools/levels/preview.py` draws a whole-level schematic. Tree shapes are seeded by map cell, so moving a fruit tree changes its boughs: use `--dump-trees` to see where they reach.
 
 The design aids in this section are only for testing, not for play. Arguments for level design and testing:
-- `--level=<n>`: start on level n.
+- `--level=<n>`: start on level n; `--level=demo` for the demo level.
 - `--fruit-test[=<n>]`: take all but the n fruit nearest the start (default 1; 0 ends the level at once).
 - `--dump-trees`: print each climbable tree's boughs.
 - `--at=<x>,<y>`: start the baboon at a pixel position.
 - `--player-log`: print the baboon's position and state.
-- `--demo=bough --jump-at=<s>`: trot right and jump at that time. For example, `--level=2 --at=8080,1420 --demo=bough --jump-at=0.9` crosses the great river.
+- `--demo=bough --jump-at=<s>`: trot right and jump at that time. For example, `--level=6 --at=8080,1420 --demo=bough --jump-at=0.9` crosses the great river.
+- `--demo=cross --hold=<s> --jump-at=<s>,<s>..`: trot right for that long, jumping at each time, to test a crossing. For example, `--level=4 --start=100 --no-lions --demo=cross --jump-at=1.05,2.9 --hold=3.9` crosses the island.
 
 Game args after `--`: `--demo` (scripted input: trot, gallop, jumps), `--demo=climb` (use with `--start=294`: climb the end wall), `--demo=ledge` (use with `--start=38` for a step, `--start=86` for a one-way platform), `--demo=edge` (use with `--start=53`: stop overhanging a drop), `--demo=swim` (use with `--start=53`: trot into the river, swim across and climb out), `--demo=swim-sink` (use with `--start=53`: tread water until the energy runs out and sink), `--demo=tree` (use with `--start=20`: climb a sycamore fig), `--demo=tall` (use with `--start=209`: climb a tall Ficus sur and hop up its crown), `--demo=leap` (use with `--start=17`), `--closeup` (zoomed camera), `--zoom=<z>` (e.g. 0.5 to see whole trees), `--start=<column>`, `--demo=display` (fierce displays until the energy runs out), `--demo=lion` (use with `--start=62`: walk into the lion's range and get caught), `--demo=lion-tree` (use with `--start=62`: climb the jackalberry and wait the lion out), `--lion[=<column>]` (a lion looping through every gait and pose, instead of the level's hunting lions), `--lion-pace[=<column>]` (a lion pacing back and forth, ignoring the baboon), `--no-lions`, `--lion-log` (print the hunting lions' state changes), `--watch=lion` (camera on the lion), `--demo=cheetah-scare` / `cheetah-early` / `cheetah-late` / `cheetah-run` (use with `--start=140`: walk onto the plain, then display as the cheetah sets / while it's still stalking / once it's sprinting, or try to outrun it), `--cheetah[=<column>]` (a cheetah looping through every gait and pose, instead of the level's hunting cheetah), `--no-cheetahs`, `--cheetah-log` (print the cheetah's state changes), `--watch=cheetah` (camera on the cheetah), `--demo=leopard` / `leopard-display` / `leopard-bough` (use with `--start=262`: walk up to the leopard's tree and get caught / display as it charges and gallop off / start out on a bough of its tree beyond its reach), `--leopard[=<column>]` (a leopard looping through its gaits and poses, instead of the level's leopard), `--no-leopards`, `--leopard-log` (print the leopard's state changes), `--watch=leopard` (camera on the leopard), `--demo=croc-bank` / `croc-swim` / `croc-escape` (use with `--start=190`: stand at the river's edge and get lunged at / jump into the river and dawdle (death roll) / jump in short and swim hard for the far bank), `--croc[=<column>]` (a crocodile looping through its behaviours, in the river at that column; default the forest river), `--no-crocs`, `--croc-log` (print the crocodiles' state changes), `--watch=croc` (camera on the crocodile), `--demo=python` / `python-bait` (use with `--at=13640,1500`: from the fork under the level 1 python, leap up onto its bough and get bitten / edge in, skip back at its tell so the strike falls short, then go up while it gathers itself), `--python[=<column>]` (a rock python on the bough nearest that column, looping through its behaviours), `--no-pythons`, `--python-log` (print the pythons' state changes), `--watch=python` (camera on the python), `--hurt-test` (a hit every 2 s, to check the health bar).
 

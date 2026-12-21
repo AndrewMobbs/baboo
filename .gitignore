@@ -14,3 +14,4 @@ compile_commands.json
 /tmp/
 game/bin/*.a
 .vscode/
+__pycache__/

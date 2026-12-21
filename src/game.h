@@ -53,10 +53,13 @@ class RockPython;
 //                            --no-pythons  leave out the level's pythons
 //                            --python-log  print the pythons' state changes
 //                            --watch=python  centre the camera on the (first) python
-//                            --demo=python|python-bait  (use with --at=13640,1500, the fork under the level 1
+//                            --demo=python|python-bait  (use with --at=13640,1500, the fork under the demo level's
 //                              python): leap up onto its bough and get bitten / edge in, skip back at its tell so
 //                              the strike falls short, then go up while it gathers itself
-//                            --level=<n>  start on levels/level<n>.txt (default 1)
+//                            --level=<n>|demo  start on levels/level<n>.txt, or levels/demo.txt (the
+//                              development level with every feature). Default 1, or the demo level
+//                              when a showcase/demo argument (--demo, --lion, --start, --at, ...) is
+//                              given: their columns and positions are the demo level's.
 //                            --fruit-test[=<n>]  take all the fruit but the <n> pieces nearest the start
 //                              (default 1; 0 ends the level at once), to test the level's end
 //                            --dump-trees  print the climbable trees' boughs (a level design aid)
@@ -64,10 +67,13 @@ class RockPython;
 //                            --player-log  print the baboon's position and state four times a second
 //                            --demo=bough  trot right, jump at --jump-at=<s> (default 0.8): with --at,
 //                              tests a leap between boughs
+//                            --demo=cross  trot right for --hold=<s> (default 5), jumping at each of
+//                              --jump-at=<s>,<s>..: for testing a level's crossings (with --level, --start)
 //                            Without --lion/--lion-pace, lions start at the level's 'L' markers and hunt.
 //
 // A level ends when all its fruit is gathered: a banner, then Space (pad A)
-// goes on to the next level; after the last, back to level 1.
+// goes on to the next level; after the last, back to level 1 (the demo level
+// leads into level 1).
 class Game : public Node2D {
 	GDCLASS(Game, Node2D)
 
@@ -110,6 +116,8 @@ private:
 	int seen_respawns = 0;
 	float demo_t = 0.0f;
 	float demo_jump_at = 0.8f; // --jump-at, for the bough demo
+	std::vector<float> demo_jumps; // --jump-at=<t>,<t>.. for the cross demo
+	float demo_hold = 5.0f;        // --hold, for the cross demo
 	bool player_log = false; // --player-log: print the baboon's position four times a second
 	float player_log_t = 0.0f;
 	size_t demo_i = 0;

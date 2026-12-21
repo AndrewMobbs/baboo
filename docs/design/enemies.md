@@ -126,7 +126,7 @@ at a time along the level's savannah-to-forest structure:
 
 - Keeps to a home range: the ground either side of its start up to a pit or
   a wall it can't hop (it leaps one- and two-tile steps). Crossing a pit gets
-  you out of its range; in level 1 the range runs between the two pits, with
+  you out of its range; in the demo level the range runs between the two pits, with
   the jackalberry inside it.
 - Rests (pacing) until the baboon is within ~820 px and reachable, stops and
   stares (~0.7 s), then stalks low and slow; within ~520 px, or if the baboon
@@ -154,7 +154,7 @@ at a time along the level's savannah-to-forest structure:
 - The display makes it **pause** but not flee (baboons mob leopards; leopards
   back off without panicking). A pause is a window to get away.
 
-**Its ground** (level 1, columns 241-297): the forest past the last pit,
+**Its ground** (demo level, columns 241-297): the forest past the last pit,
 with two climbable trees. It lies up in the jackalberry (column 252), the
 first tree you meet, so it watches the way through; the tall Ficus sur
 (column 279) is the other tree in its range.
@@ -208,7 +208,7 @@ in the nearest tree):
 - Inverts the player's flight instinct (you can't outrun it, so stand
   your ground), which should make it memorable.
 
-**Its ground** (level 1, columns 130-193): a 64-tile (~4,100 px) flat, open
+**Its ground** (demo level, columns 130-193): a 64-tile (~4,100 px) flat, open
 plain after the tamarind, bounded by a 4-tile pit at each end (rivers for the
 crocodile later) and with nothing to climb or jump up onto: bushes, rocks and
 termite mounds only. Crossing it at a gallop takes ~7 s and most of the
@@ -293,6 +293,11 @@ the lion through `BigCat` / `CatRig`, checked against photos):
   0.35 health and the baboon is thrown back up the bank. Walking to the edge
   and stopping gets you bitten. A galloping jump is past before the jaws
   arrive. A high bank (the forest river's left bank) is out of reach.
+- **Under a log:** a baboon out on a log (a one-way platform at bank height)
+  over its river draws it underneath. It lines its lunge up on where the
+  baboon stands, then gives the same tell and bursts up out of open water.
+  A brisk trot across draws a lunge that falls behind you. Stopping on the
+  log gets you bitten (level 4).
 - **In the water:** after a short reaction (0.4 s if it was watching, 0.8 s
   if not) it swims after a baboon in its river, faster than the baboon can
   swim. Close in, a short tell (0.2 s), a lurch and a snap. If that lands it

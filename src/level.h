@@ -18,7 +18,7 @@ namespace godot {
 class Parallax2D;
 class WaterFx;
 
-// Builds a level from an ASCII map (see game/levels/level1.txt):
+// Builds a level from an ASCII map (see game/levels/demo.txt):
 // terrain tiles + merged collision, props, and parallax scenery.
 class Level : public Node2D {
 	GDCLASS(Level, Node2D)

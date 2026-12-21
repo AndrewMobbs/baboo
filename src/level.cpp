@@ -169,7 +169,7 @@ bool Level::load(const String &p_path) {
 		String l = lines[i].strip_edges(false, true);
 		if (l.begins_with(";")) {
 			PackedStringArray parts = l.substr(1).strip_edges().split(" ", false);
-			if (parts.size() >= 2 && parts[0] == "forest") {
+			if (parts.size() >= 2 && parts[0] == "forest" && parts[1].is_valid_int()) { // (not the legend's "forest <column>:")
 				forest_col = parts[1].to_int();
 			} else if (parts.size() >= 2 && parts[0] == "title") {
 				title = l.substr(1).strip_edges().substr(5).strip_edges();
