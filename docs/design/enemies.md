@@ -8,7 +8,11 @@ to it differs: run, climb, stand your ground, or watch carefully.
 ## Health
 
 - The baboon has a health bar. Each successful attack takes a chunk off it.
-- Injury is not shown on the baboon: health is HUD-only.
+- Injury is not shown on the baboon: health is HUD-only. A hit does get a
+  momentary reaction, about a second long. The baboon yelps and flinches:
+  it crumples, its head snaps back, and it is jolted out of sitting. Then
+  it cowers, head ducked and shuddering, with a pain grimace: lips drawn
+  back off clenched teeth, eyes squeezed, brow knitted, ears flat.
 - What happens at zero health (lost fruit, ...) is still to be decided. For
   now the baboon goes back to the level start at full health (not to the last
   ground it stood on, which is where the attacker is).

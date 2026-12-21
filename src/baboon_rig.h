@@ -41,6 +41,8 @@ class BaboonRig : public Node2D {
 
 public:
 	void set_body(Baboon *p_body) { body = p_body; }
+	// the mouth in world space, following the drawn head (for eating fruit)
+	Vector2 mouth_global() const;
 	void _ready() override;
 	void _process(double p_delta) override;
 	void _draw() override;
@@ -115,7 +117,11 @@ private:
 	float dsp = 0.0f, slap_lift = 0.0f, slap_fwd = 0.0f, d_flash = 0.0f, d_yawn = 0.0f, d_gather = 0.0f;
 	float disp_prev = -1.0f;
 
-	int seen_jumps = 0, seen_lands = 0;
+	// hit reaction: time since the last hit, the pain grimace, the cower after
+	// the flinch, and a brief shudder
+	float hurt_t = 10.0f, grim = 0.0f, cower = 0.0f, shudder = 0.0f;
+
+	int seen_jumps = 0, seen_lands = 0, seen_hurts = 0;
 	float step_dust_phase = 0.0f;
 
 	Leg legs[4];

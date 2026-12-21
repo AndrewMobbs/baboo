@@ -18,6 +18,7 @@ class FruitSet : public Node2D {
 
 public:
 	float pickup_radius = 58.0f;
+	float mouth_radius = 40.0f;
 	float energy_per_fruit = 0.25f; // gallop energy restored per prize
 
 	void setup(const std::vector<FruitSpot> &p_spots, Baboon *p_player);

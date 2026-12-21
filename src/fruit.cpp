@@ -1,5 +1,6 @@
 #include "fruit.h"
 #include "baboon.h"
+#include "baboon_rig.h"
 
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/font.hpp>
@@ -157,12 +158,15 @@ void FruitSet::_process(double p_delta) {
 	t += dt;
 	if (player) {
 		const Vector2 body = player->get_global_position() + Vector2(0.0f, -42.0f);
+		// and the mouth, so fruit right at the muzzle of an outstretched head counts
+		BaboonRig *rig = player->get_rig();
+		const Vector2 mouth = rig ? rig->mouth_global() : body;
 		for (Item &it : items) {
 			if (it.taken) {
 				it.taken_t += dt;
 				continue;
 			}
-			if (body.distance_to(it.pos) < pickup_radius) {
+			if (body.distance_to(it.pos) < pickup_radius || mouth.distance_to(it.pos) < mouth_radius) {
 				it.taken = true;
 				collected++;
 				player->energy = Math::min(1.0f, player->energy + energy_per_fruit);

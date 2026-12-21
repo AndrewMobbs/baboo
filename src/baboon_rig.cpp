@@ -158,7 +158,7 @@ void BaboonRig::update_pose(float dt) {
 	// on a wall: rotate so local "down" points into the wall and "forward" is up;
 	// the rig's ground line sits on the wall face
 	set_rotation(-PI * 0.5f * wall_side * wallk);
-	set_position(Vector2(wall_side * 46.0f, -60.0f) * wallk);
+	set_position(Vector2(wall_side * 46.0f, -60.0f) * wallk + Vector2(std::sin(t * 57.0f) * 2.4f * shudder, 0.0f));
 	const float fsign = facing_vis >= 0 ? 1.0f : -1.0f;
 
 	// local (facing-relative) velocity & smoothed acceleration
@@ -194,6 +194,23 @@ void BaboonRig::update_pose(float dt) {
 			mouth = 0.5f;
 		}
 	}
+
+	// --- hit: a yelp and a flinch (crumple, head snapped back), then a pain
+	// grimace (lips drawn back off clenched teeth, eyes squeezed, ears flat)
+	// and a cower with a brief shudder ---
+	if (body->hurt_count != seen_hurts) {
+		seen_hurts = body->hurt_count;
+		hurt_t = 0.0f;
+		squash_v += 6.0f;
+		head_ang_v -= 7.0f;
+		mouth = Math::max(mouth, 0.55f);
+		idle_time = 0.0f; // jolted out of sitting
+		sit = Math::min(sit, 0.5f);
+	}
+	hurt_t += dt;
+	grim = smoothstep(0.10f, 0.22f, hurt_t) * (1.0f - smoothstep(0.85f, 1.35f, hurt_t));
+	cower = smoothstep(0.08f, 0.30f, hurt_t) * (1.0f - smoothstep(0.65f, 1.15f, hurt_t));
+	shudder = 1.0f - smoothstep(0.0f, 0.55f, hurt_t);
 
 	// --- fierce display: gather, lunge and slap, eyebrow flash, canine yawn ---
 	{
@@ -296,6 +313,9 @@ void BaboonRig::update_pose(float dt) {
 	// display: crouch to gather, then chest up and forward, standing tall
 	hip_y += d_gather * 6.0f - dsp * 2.0f;
 	sh_y += d_gather * 8.0f - dsp * 11.0f;
+	// hit: cowering, forequarters low
+	hip_y += cower * 3.0f;
+	sh_y += cower * 8.0f;
 	half_len += dsp * 2.0f;
 
 	Vector2 g_hip(-half_len, hip_y), g_sh(half_len, sh_y);
@@ -389,7 +409,8 @@ void BaboonRig::update_pose(float dt) {
 			- air * (vy_n < 0 ? 0.25f : -0.15f) * std::abs(vy_n)
 			- sit * 0.12f + look - skid * 0.25f + lean * 0.10f
 			+ wallk * 1.0f // on a wall, look up the trunk rather than at the sky
-			- d_yawn * 0.55f - dsp * 0.08f + slap_lift * 0.15f; // display: head thrown up for the yawn
+			- d_yawn * 0.55f - dsp * 0.08f + slap_lift * 0.15f // display: head thrown up for the yawn
+			+ cower * 0.22f; // hit: head ducked
 	head_target = lerpf(head_target, -0.25f, mantle_w); // look over the edge
 	head_target -= swimk * (0.22f + 0.25f * sinkk);    // nose out of the water
 	spring(head_ang, head_ang_v, head_target, 3.0f, 0.6f, dt);
@@ -406,7 +427,8 @@ void BaboonRig::update_pose(float dt) {
 	if (sinkk > 0.3f) {
 		mouth = Math::max(mouth, 0.5f * sinkk);
 	}
-	brow = damp(brow, air * (vy_n < 0 ? 1.0f : 0.4f) + skid * 0.6f + mantle_w * 0.5f + d_flash * 1.7f + dsp * 0.3f, d_flash > 0.0f ? 20.0f : 8.0f, dt);
+	brow = damp(brow, (air * (vy_n < 0 ? 1.0f : 0.4f) + skid * 0.6f + mantle_w * 0.5f + d_flash * 1.7f + dsp * 0.3f) * (1.0f - grim) - grim * 0.7f,
+			d_flash > 0.0f || grim > 0.0f ? 20.0f : 8.0f, dt); // a hit knits the brow down
 	ear_twitch = Math::max(0.0f, ear_twitch - dt * 6.0f);
 	if (idle && std::fmod(t, 3.7f) < dt) {
 		ear_twitch = 1.0f;
@@ -651,6 +673,10 @@ void BaboonRig::draw_outline_masked(const PackedVector2Array &poly, std::initial
 
 Transform2D BaboonRig::head_xform() const {
 	return Transform2D(head_ang, head_pos);
+}
+
+Vector2 BaboonRig::mouth_global() const {
+	return get_global_transform().xform(head_xform().xform(Vector2(30.0f, 4.0f)));
 }
 
 void BaboonRig::draw_torso() {
@@ -921,7 +947,7 @@ void BaboonRig::draw_head() {
 	// behind the eye (as in real olive baboons).
 
 	// ear: small, sitting high at the back of the crown fur
-	float et = ear_twitch * std::sin(ear_twitch * 20.0f) * 0.4f + effort * 0.3f + dsp * 0.5f;
+	float et = ear_twitch * std::sin(ear_twitch * 20.0f) * 0.4f + effort * 0.3f + dsp * 0.5f + grim * 0.8f; // flat back when hurt
 	draw_shape(ellipse(P(-6, -20), 4.2f, 5.8f, -0.5f - et, 14), C_SKIN, 1.6f);
 	safe_fill(this, ellipse(P(-5.6f, -19.6f), 1.9f, 3.3f, -0.5f - et, 10), C_EAR_IN);
 
@@ -934,7 +960,7 @@ void BaboonRig::draw_head() {
 	draw_outline_masked(hood, { &mane_local }, 2.0f);
 
 	// lower jaw (rotates open)
-	float jaw = mouth * 0.4f + effort * 0.07f + d_yawn * 0.8f; // the canine yawn: wide
+	float jaw = (mouth * 0.4f + effort * 0.07f) * (1.0f - 0.85f * grim) + d_yawn * 0.8f; // the canine yawn: wide; the pain grimace: clenched
 	Vector2 hinge = P(14, 6);
 	auto J = [&](float x, float y) { return hinge + rot(P(x, y) - hinge, jaw); };
 	if (jaw > 0.02f) {
@@ -960,8 +986,75 @@ void BaboonRig::draw_head() {
 	draw_polyline(fc, C_OUTLINE, 2.0f, true);
 	// nostril
 	safe_fill(this, ellipse(P(47.0f, -1.8f), 1.8f, 1.3f, 0.5f, 10), C_PUPIL);
+	// pain grimace: the lips drawn back along the muzzle off clenched teeth, the
+	// corner of the mouth pulled back into the cheek
+	if (grim > 0.03f) {
+		const float g = grim;
+		const float x0 = 15.0f - 4.0f * g, x1 = 40.5f; // corner .. front
+		auto up = [&](float x) { // upper lip edge: lifted most at the middle of the muzzle
+			float u = (x - x0) / (x1 - x0);
+			return lerpf(6.2f, 4.4f, u) - 3.4f * g * std::sin(PI * Math::clamp(u * 1.15f, 0.0f, 1.0f));
+		};
+		auto lo = [&](float x) { // lower lip edge, on the jaw
+			float u = (x - x0) / (x1 - x0);
+			return lerpf(6.4f, 5.0f, u) + 3.0f * g * std::sin(PI * Math::clamp(u * 1.1f, 0.0f, 1.0f));
+		};
+		const int N = 10;
+		PackedVector2Array gap, top_t, bot_t;
+		for (int i = 0; i <= N; i++) {
+			float x = lerpf(x0, x1, (float)i / N);
+			gap.push_back(P(x, up(x)));
+		}
+		for (int i = N; i >= 0; i--) {
+			float x = lerpf(x0, x1, (float)i / N);
+			gap.push_back(J(x, lo(x)));
+		}
+		safe_fill(this, gap, C_MOUTH);
+		// tooth rows meeting at the bite line, with the long upper canine
+		const Color tooth = C_TOOTH.lerp(hex(0xd9c48e), 0.35f); // old yellowed teeth, as in the reference
+		const float xa = x0 + 4.0f;
+		for (int i = 0; i <= N; i++) {
+			float x = lerpf(xa, x1 - 1.0f, (float)i / N);
+			top_t.push_back(P(x, up(x) - 0.2f));
+		}
+		for (int i = N; i >= 0; i--) {
+			float x = lerpf(xa, x1 - 1.0f, (float)i / N);
+			float bite = (up(x) + lo(x)) * 0.5f;
+			top_t.push_back(P(x, bite));
+		}
+		safe_fill(this, top_t, tooth);
+		for (int i = 0; i <= N; i++) {
+			float x = lerpf(xa, x1 - 1.5f, (float)i / N);
+			float bite = (up(x) + lo(x)) * 0.5f;
+			bot_t.push_back(J(x, bite + 0.3f));
+		}
+		for (int i = N; i >= 0; i--) {
+			float x = lerpf(xa, x1 - 1.5f, (float)i / N);
+			bot_t.push_back(J(x, lo(x) + 0.2f));
+		}
+		safe_fill(this, bot_t, tooth);
+		// gaps between the teeth, and the bite line
+		const Color seam = C_MOUTH.lerp(tooth, 0.35f);
+		for (float x = xa + 2.6f; x < x1 - 1.5f; x += 2.8f) {
+			float bite = (up(x) + lo(x)) * 0.5f;
+			draw_line(P(x, up(x)), P(x, bite), seam, 0.7f, true);
+			draw_line(J(x - 1.4f, bite), J(x - 1.4f, lo(x)), seam, 0.7f, true);
+		}
+		{
+			float cx = 29.5f, b = (up(cx) + lo(cx)) * 0.5f;
+			draw_shape(poly({ P(cx - 1.8f, up(cx)), P(cx + 1.8f, up(cx)), P(cx + 0.4f, b + 2.4f * g) }), tooth, 0.9f);
+		}
+		PackedVector2Array lip_u, lip_l;
+		for (int i = 0; i <= N; i++) {
+			float x = lerpf(x0, x1, (float)i / N);
+			lip_u.push_back(P(x, up(x)));
+			lip_l.push_back(J(x, lo(x)));
+		}
+		draw_polyline(lip_u, C_OUTLINE, 1.4f, true);
+		draw_polyline(lip_l, C_OUTLINE, 1.4f, true);
+	}
 	// mouth line
-	if (jaw <= 0.02f) {
+	if (jaw <= 0.02f && grim <= 0.03f) {
 		draw_polyline(poly({ P(16, 6.0f), P(27, 6.3f), P(39, 4.6f) }), C_OUTLINE, 1.6f, true);
 	}
 	// canines bared in the display yawn (a male baboon's are longer than a lion's)
@@ -994,6 +1087,7 @@ void BaboonRig::draw_head() {
 	draw_circle(ic + Vector2(1.1f, -1.2f), 0.9f, Color(1, 1, 1, 0.95f), true, -1.0f, true);
 	float lid = Math::clamp(0.30f - brow * 0.25f + effort * 0.10f + (blink > 0 ? std::sin(blink * PI) : 0.0f) * 0.9f, 0.0f, 1.0f);
 	lid = lerpf(lid, 0.92f, d_flash); // eyebrow flash: the pale upper lids shown
+	lid = Math::max(lid, 0.62f * grim); // hurt: eyes squeezed half shut
 	if (lid > 0.02f) {
 		float ly = ec.y - ery + lid * 2.0f * ery;
 		PackedVector2Array lp;
@@ -1007,6 +1101,22 @@ void BaboonRig::draw_head() {
 		lp.push_back(Vector2(ec.x - erx - 0.6f, ly + 0.5f));
 		safe_fill(this, lp, C_LID);
 		draw_polyline(poly({ Vector2(ec.x - erx, ly), Vector2(ec.x + erx, ly) }), C_OUTLINE, 1.3f, true);
+	}
+	if (grim > 0.03f) {
+		// hurt: the lower lid pushed up too, a hard squeeze rather than a droop
+		float ly = ec.y + ery - grim * 0.42f * 2.0f * ery;
+		PackedVector2Array lp;
+		const int M = 14;
+		for (int i = 0; i <= M; i++) {
+			float a = PI * i / M; // the lower half, right to left
+			Vector2 p = ec + Vector2(std::cos(a) * (erx + 0.6f), std::sin(a) * (ery + 0.6f));
+			lp.push_back(Vector2(p.x, Math::max(p.y, ly)));
+		}
+		safe_fill(this, lp, C_SKIN);
+		draw_polyline(poly({ Vector2(ec.x - erx * 0.9f, ly + 0.3f), Vector2(ec.x, ly - 0.4f), Vector2(ec.x + erx * 0.9f, ly + 0.3f) }), C_OUTLINE, 1.2f, true);
+		// creases at the outer corner of the squeezed eye
+		draw_polyline(poly({ P(ec.x - erx - 1.0f, ec.y - 1.0f), P(ec.x - erx - 4.0f, ec.y - 2.5f * grim) }), C_SKIN_LIGHT, 1.0f, true);
+		draw_polyline(poly({ P(ec.x - erx - 1.0f, ec.y + 1.0f), P(ec.x - erx - 4.0f, ec.y + 2.5f * grim) }), C_SKIN_LIGHT, 1.0f, true);
 	}
 	PackedVector2Array eye_ol = ellipse(ec, erx, ery, 0.0f, 20);
 	eye_ol.push_back(eye_ol[0]);
