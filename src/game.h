@@ -108,7 +108,7 @@ private:
 	PythonBot python_bot; // --demo=python-bot
 	Ref<ShaderMaterial> sky_mat;
 	// levels
-	static int next_level;   // set when a level ends; the reloaded scene starts on it (0: from args)
+	static int next_level;   // set when a level ends or restarts; the reloaded scene starts on it (0: from args)
 	int level_num = 1;
 	bool level_done = false;
 	float level_done_t = 0.0f;

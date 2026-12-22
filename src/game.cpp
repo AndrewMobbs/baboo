@@ -597,8 +597,8 @@ void Game::_ready() {
 			{ 6.6f, "move_right", false },
 		};
 	} else if (demo && demo_name == "swim-sink") {
-		// into the river and tread water until the energy is gone: sink, and back
-		// on the bank (use --start=53)
+		// into the river and tread water until the energy is gone: drown, and
+		// the level restarts (use --start=53)
 		demo_steps = {
 			{ 0.5f, "move_right", true }, { 1.8f, "move_right", false },
 			{ 3.0f, "move_left", true }, { 3.4f, "move_left", false },
@@ -949,10 +949,22 @@ void Game::_process(double p_delta) {
 		hurt_test_t = 0.0f;
 		player->hurt(0.2f);
 	}
-	if (Input::get_singleton()->is_action_just_pressed("respawn") || player->get_position().y > level->get_height_px() + 300) {
+	if (player->dead) {
+		if (level_done) { // the level is already won: just back to the last ground
+			player->energy = Math::max(player->energy, 0.25f);
+			player->health = Math::max(player->health, 0.25f);
+			player->respawn();
+		} else { // start the level again, fruit and predators and all
+			next_level = level_num;
+			get_tree()->reload_current_scene();
+			return;
+		}
+	}
+	// (no respawning out of drowning)
+	if ((Input::get_singleton()->is_action_just_pressed("respawn") && !player->sinking) || player->get_position().y > level->get_height_px() + 300) {
 		player->respawn();
 	}
-	if (player->respawn_count != seen_respawns) { // also out of health: cut, don't pan back
+	if (player->respawn_count != seen_respawns) { // cut, don't pan back
 		seen_respawns = player->respawn_count;
 		camera->snap();
 	}

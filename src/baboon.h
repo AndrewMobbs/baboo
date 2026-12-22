@@ -68,13 +68,13 @@ public:
 	float balance_speed = 130.0f;
 
 	// swimming: slow, and costly (no regen while in the water); out of energy
-	// and the baboon sinks and is returned to the last ground
+	// and the baboon sinks and drowns
 	float swim_speed = 110.0f;
 	float swim_accel = 500.0f;
 	float swim_drain = 0.2f;       // energy per second in the water (~5 s from full)
 	float swim_float_depth = 76.0f; // feet this far below the surface: head just out
 	float swim_reach_bonus = 30.0f; // from the water the arms reach this much higher for a bank's top
-	float sink_time = 1.6f;         // going under, before the respawn
+	float sink_time = 1.6f;         // going under, before it has drowned
 
 	// --- state read by the rig ---
 	int facing = 1;         // +1 right, -1 left
@@ -110,6 +110,7 @@ public:
 	Vector2 respawn_point;
 	bool sinking = false;  // out of energy in the water
 	float sink_t = 0.0f;
+	bool dead = false;     // drowned, or out of health: the Game restarts the level
 	float swim_t = 0.0f;   // time in the water (paddle phase, bob)
 	int splash_count = 0;  // latched: entered the water
 	// A danger it has spotted (a python in the leaves): while alarm_hold > 0
@@ -125,15 +126,14 @@ public:
 	bool is_swimming() const { return move_state == MOVE_SWIM || move_state == MOVE_SEIZED; }
 	bool is_seized() const { return move_state == MOVE_SEIZED; }
 	// Taken by a crocodile: held still (the crocodile places the baboon each
-	// frame) until respawn() releases it.
+	// frame) until it drowns, or respawn() releases it.
 	void seize();
 
 	void set_level(Level *p_level) { level = p_level; }
 	BaboonRig *get_rig() const { return rig; }
 	void respawn();
 	// Apply an attack. Returns false (no effect) while immune after the last hit.
-	// At zero health the baboon respawns at full health (placeholder until the
-	// design settles what zero health costs).
+	// At zero health the baboon is dead, and the level restarts.
 	bool hurt(float amount);
 	// Throw the baboon (off a wall or trunk too) and ignore input briefly.
 	void knockback(Vector2 v, float stun = 0.35f);

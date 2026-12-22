@@ -67,6 +67,7 @@ void Baboon::respawn() {
 	display_t = -1.0f;
 	sinking = false;
 	sink_t = 0.0f;
+	dead = false;
 	swim_block = 0.0f;
 	respawn_count++;
 }
@@ -107,12 +108,7 @@ bool Baboon::hurt(float amount) {
 	hurt_count++;
 	if (health <= 1e-4f) { // repeated fractional hits leave float dust
 		health = 0.0f;
-		// back to the level start: the last ground is where the attacker is
-		if (level) {
-			respawn_point = level->get_spawn();
-		}
-		respawn();
-		health = 1.0f;
+		dead = true;
 	}
 	return true;
 }
@@ -587,8 +583,7 @@ void Baboon::step_swim(float dt) {
 		set_velocity(v);
 		move_and_slide();
 		if (sink_t >= sink_time) {
-			energy = Math::max(energy, 0.25f); // enough to get going again
-			respawn();
+			dead = true;
 		}
 		return;
 	}

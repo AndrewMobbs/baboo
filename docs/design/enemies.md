@@ -13,9 +13,8 @@ to it differs: run, climb, stand your ground, or watch carefully.
   it crumples, its head snaps back, and it is jolted out of sitting. Then
   it cowers, head ducked and shuddering, with a pain grimace: lips drawn
   back off clenched teeth, eyes squeezed, brow knitted, ears flat.
-- What happens at zero health (lost fruit, ...) is still to be decided. For
-  now the baboon goes back to the level start at full health (not to the last
-  ground it stood on, which is where the attacker is).
+- **Zero health restarts the level**, as drowning does: fruit, predators,
+  health and energy are all reset.
 - A hit knocks the baboon away (off a wall or trunk too) with ~0.35 s of
   ignored input, then 1.2 s of immunity.
 
@@ -305,9 +304,8 @@ the lion through `BigCat` / `CatRig`, checked against photos):
 - **In the water:** after a short reaction (0.4 s if it was watching, 0.8 s
   if not) it swims after a baboon in its river, faster than the baboon can
   swim. Close in, a short tell (0.2 s), a lurch and a snap. If that lands it
-  is a **death roll**: the baboon is dragged under in its jaws, 0.5 health,
-  and back to the last ground (the level start at zero health). Displays
-  don't scare it.
+  is a **death roll**: the baboon is dragged under in its jaws and drowns,
+  which restarts the level. Displays don't scare it.
 - **The escape:** misjudge a jump and get straight out (swim hard for the
   nearer bank and climb out), and it usually misses. A turn, a
   missed snap or a lunge still in progress all buy time.
@@ -324,13 +322,14 @@ the lion through `BigCat` / `CatRig`, checked against photos):
   out: a low bank is hauled over (from the water the arms reach a little
   higher than on land), and a high one is clung to and climbed like any wall.
   Climbing back down a bank into the river puts you back in the water.
-- **Out of energy, the baboon sinks.** Scrabbling, it goes under, and after
-  about 1.5 s it is back on the last ground it stood on, with a quarter of
-  the energy bar. Health is not touched (the crocodile is what hurts).
+- **Out of energy, the baboon drowns.** Scrabbling, it goes under, and after
+  about 1.5 s the level starts again: fruit, predators, health and energy are
+  all reset. (If the last fruit is already gathered the level is won, and it
+  just goes back to the bank.)
 - **Big cats don't swim** (true of the African big cats; it's tigers that
   take to water easily). A swimming baboon is out of their reach, so a river
-  is an escape from a cat. It waits on the bank, though, and sinking returns
-  you to that bank.
+  is an escape from a cat. It waits on the bank, though, and the energy
+  bar is running down.
 
 ### Python (African rock python)
 

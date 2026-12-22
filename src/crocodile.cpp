@@ -181,15 +181,7 @@ void Crocodile::set_ai(int s) {
 
 void Crocodile::finish_roll() {
 	if (target && target->is_seized()) {
-		// pulled under: badly hurt, and back on the last ground (or, at zero
-		// health, the level start: hurt() does that)
-		const int before = target->respawn_count;
-		target->hurt_timer = 0.0f;
-		target->hurt(roll_damage);
-		if (target->respawn_count == before) {
-			target->respawn();
-		}
-		target->energy = Math::max(target->energy, 0.25f);
+		target->dead = true; // pulled under: the level starts again
 	}
 }
 

@@ -56,7 +56,6 @@ public:
 	float tense_time = 0.42f;   // the bank lunge's tell
 	float bite_tense_time = 0.22f;
 	float bank_damage = 0.35f;
-	float roll_damage = 0.5f;
 	float react_lurk = 0.8f, react_watch = 0.4f; // to a baboon falling in
 	float roll_time = 1.5f;
 
