@@ -23,7 +23,6 @@ const Color C_ROSE_IN = hex(0xc58a3e);   // inside a rosette: a shade darker tha
 const Color C_WHITE = hex(0xf4eee2);     // belly, throat, muzzle, under the tail
 const Color C_PALE = hex(0xeedcb4);      // lower flanks, inside of the legs
 const Color C_SPOT = hex(0x1b120a);
-const Color C_SPOT_FAR = hex(0x1b120a, 0.85f);
 const Color C_NOSE = hex(0x9a5a4a);      // pinkish-brown
 const Color C_IRIS = hex(0xc2b448);      // yellow-green
 const Color C_PUPIL = hex(0x120b05);
@@ -91,7 +90,7 @@ LeopardRig::LeopardRig() {
 	look_c.belly = C_WHITE;
 	look_c.belly_mix = 0.06f;
 
-	CatFace &f = face_c;
+	CatFace &f = face;
 	f.skull_w = 22.5f;
 	f.skull_top = -25.0f;
 	f.skull_bot = 12.0f;
@@ -120,6 +119,63 @@ LeopardRig::LeopardRig() {
 	f.mouth = C_MOUTH;
 	f.tongue = C_TONGUE;
 	f.tooth = C_TOOTH;
+	f.flesh = C_FLESH;
+	f.pupil = C_PUPIL;
+	f.snarl_gape = 0.55f;
+
+	CatProfile &p = f.side;
+	p.ear = Vector2(-11, -22);
+	p.ear_r = Vector2(8.0f, 8.5f);
+	p.ear_in_r = Vector2(5, 6);
+	p.hinge = Vector2(6, 9);
+	p.palate = { { 9, 9 }, { 18, 9.5f }, { 28, 9.5f }, { 38, 7 } };
+	p.gum = { { 9, 13 }, { 17, 13 }, { 25, 13 }, { 34, 13 } };
+	p.tongue = { { 10, 13 }, { 16, 8.5f }, { 22, 7.5f }, { 28, 9 }, { 31, 12.5f }, { 24, 16 }, { 13, 16 } };
+	p.tongue_root = Vector2(13, 11);
+	p.tongue_tip = Vector2(26, 11);
+	p.low_tooth = Vector2(30, 14);
+	p.low_tooth_w = 1.9f;
+	p.low_tooth_len = 6.0f;
+	p.chin = { { 3, 10 }, { 17, 12 }, { 31, 11 }, { 34, 14 }, { 27, 19 }, { 13, 19 }, { 2, 14 } };
+	// broad and domed, the muzzle deep and square-ish
+	p.skull = { { -21, -2 }, { -18, -17 }, { -5, -25 }, { 10, -24 }, { 22, -18 }, { 31, -12 }, { 38, -8 }, { 41, -2 }, { 39, 5 }, { 32, 10 }, { 20, 12 },
+		{ 6, 12 }, { -9, 12 }, { -19, 6 } };
+	p.muzzle = { { 22, -4 }, { 33, -5 }, { 40, 0 }, { 37, 7 }, { 28, 10 }, { 18, 9 }, { 15, 3 } };
+	p.under_eye = { { 5, -10 }, { 14, -12 }, { 20, -10 }, { 14, -7 }, { 6, -7 } };
+	// small and close on the forehead, a line down the cheek
+	p.spots = { { -3, -18 }, { 3, -21 }, { 9, -19 }, { -9, -13 }, { -2, -12 }, { 4, -15 }, { -14, -6 }, { -7, -5 }, { -15, 3 }, { -8, 4 }, { -1, 3 }, { 15, -18 } };
+	p.spot_r = Vector2(1.4f, 0.6f);
+	p.whisker_dots = { { 24, 0.5f }, { 27.5f, 0.8f }, { 31, 1.1f }, { 34.5f, 1.4f }, { 24, 3.5f }, { 27.5f, 3.8f }, { 31, 4.1f }, { 34.5f, 4.4f } };
+	p.whisker_dot_r = 0.8f;
+	p.whisker_dot = C_SPOT;
+	p.nose = { { 33, -9 }, { 39, -8 }, { 42, -4 }, { 39, -1 }, { 34, -4 } };
+	p.nose_line = 1.5f;
+	p.philtrum = { { 40, -1 }, { 39, 4 }, { 36, 8 } };
+	p.mouth = { { 37, 8 }, { 29, 10.5f }, { 17, 11 } };
+	p.mouth_line = 1.8f;
+	p.top_tooth = Vector2(31, 9.5f);
+	p.top_tooth_w = 2.0f;
+	p.top_tooth_len = 7.0f;
+	p.whisker = Vector2(31, 2.5f);
+	p.whisker_step = Vector2(1.5f, 1.8f);
+	p.whisker_len = 20.0f;
+	p.whisker_lift = 0.08f;
+	p.whisker_alpha = 0.65f;
+	p.eye = Vector2(14, -13);
+	p.eye_shape = { { -5, 0 }, { -0.5f, -3.4f }, { 5, -0.6f }, { 0.5f, 2.6f } };
+	p.pupil_r = 1.8f;
+	p.lid = Vector2(3.4f, 6.0f);
+	p.drowse = 0.15f;
+	p.brow = { { -6, -4.5f }, { 1, -6 }, { 7, -3.5f } };
+	p.brow_snarl = Vector2(1.5f, 2.0f);
+	p.brow_line = 1.8f;
+	p.nose_wrinkles = true;
+
+	// thick and muscular
+	neck = { Vector2(10, 4), Vector2(-8, 4), 27.0f, 19.0f, 2.0f, { 32, 24, 3, 6 }, C_WHITE, 7, 4, Vector2(0.04f, 0.13f), Vector2(21, 8), Vector2(2.0f, 0.8f),
+		Vector2(13, 27), 2.8f };
+	leg_coat = { Vector2(2.6f, 2.0f), Vector2(0.8f, 0.4f), Vector2(7.5f, 8.5f), 0.85f, 3.5f };
+	ink = C_SPOT;
 }
 
 // A rosette: a broken ring of black blotches round a darker tawny centre.
@@ -191,52 +247,12 @@ void LeopardRig::draw_torso_coat(const PackedVector2Array &poly, const std::vect
 	}
 }
 
-// Solid spots down the legs, bigger on the thigh and shoulder, small at the paw.
-void LeopardRig::draw_leg_coat(const Leg &leg, const PackedVector2Array &limb) {
-	const Color c = leg.near_side ? C_SPOT : C_SPOT_FAR;
-	struct Seg {
-		Vector2 a, b;
-		float r, u1;
-	};
-	const Seg segs[2] = { { leg.root, leg.joint, 2.6f, 1.0f }, { leg.joint, leg.ankle, 2.0f, 0.85f } };
-	int k = leg.fore ? 0 : 500;
-	for (const Seg &sg : segs) {
-		Vector2 d = sg.b - sg.a;
-		const float len = d.length();
-		if (len < 1.0f) {
-			continue;
-		}
-		Vector2 dir = d / len;
-		Vector2 nr(-dir.y, dir.x);
-		const float step = (&sg == &segs[0]) ? 7.5f : 8.5f; // denser over the shoulder and thigh
-		int nu = Math::max(1, (int)(len * sg.u1 / step));
-		for (int i = (&sg == &segs[0]) ? -2 : 0; i < nu; i++) {
-			for (int j = -3; j <= 3; j++, k++) {
-				float h = hash1(k * 4.1f + 0.7f);
-				float u = (i + 0.5f + ((j & 1) ? 0.5f : 0.0f) + (h - 0.5f) * 0.4f) * step;
-				Vector2 p = sg.a + dir * u + nr * ((j + (hash1(k * 9.7f) - 0.5f) * 0.5f) * step * 0.85f);
-				if (inside(limb, p) && inside(limb, p + nr * 3.5f) && inside(limb, p - nr * 3.5f)) {
-					float r = sg.r * (1.0f - 0.25f * u / len) * (0.8f + 0.4f * hash1(k * 1.3f));
-					spot(p, r, c);
-				}
-			}
-		}
-	}
-}
-
 // Long, thick tail: spotted along its length, white underneath toward the
 // end, the curled tip black above and white below.
 void LeopardRig::draw_tail_end(const PackedVector2Array &poly) {
 	const int n = (int)tail_pts.size();
 	auto width = [&](float f) { return lerpf(shape.tail_w0, shape.tail_w1, f); };
-	auto at = [&](float f) {
-		float fi = f * (n - 1);
-		int i0 = Math::min((int)fi, n - 2);
-		float w = fi - i0;
-		Vector2 p = lerpv(tail_pts[i0], tail_pts[i0 + 1], w);
-		Vector2 tg = (tail_pts[i0 + 1] - tail_pts[i0]).normalized();
-		return std::make_pair(p, tg);
-	};
+	auto at = [this](float f) { return tail_at(f); };
 	Geometry2D *geo = Geometry2D::get_singleton();
 	auto clip_fill = [&](const PackedVector2Array &q, const Color &col) {
 		fill_clipped(this, q, poly, col);
@@ -291,149 +307,4 @@ void LeopardRig::draw_tail_end(const PackedVector2Array &poly) {
 		clip_fill(q, C_SPOT);
 	}
 	draw_closed(this, poly, C_OUTLINE, 2.2f);
-}
-
-// A thick, muscular neck, white at the throat, spotted.
-void LeopardRig::draw_front() {
-	const Transform2D H = head_xform();
-	// turning: the throat goes round to the front, and the neck behind the head
-	const float face = smoothstep(0.55f, 0.95f, yaw_sh.s);
-	Vector2 a = shoulder + rot(Vector2(10.0f * yaw_sh.c, 4.0f), pitch);
-	Vector2 b = H.xform(Vector2(-8.0f * std::abs(yaw_head.c), 4.0f));
-	PackedVector2Array neck = seg_poly(a, 27.0f, b, 19.0f, 2.0f, 2.0f);
-	safe_fill(this, neck, C_FUR);
-	draw_cel(this, neck, C_FUR_SHADE, Vector2(-3.0f, -8.0f));
-	Vector2 d = (b - a).normalized();
-	Vector2 dn(d.y, -d.x);
-	if (dn.y < 0) {
-		dn = -dn;
-	}
-	{
-		PackedVector2Array th;
-		th.push_back(a + dn * 32.0f - d * 4.0f);
-		th.push_back(b + dn * 24.0f + d * 6.0f);
-		th.push_back(b + dn * 3.0f + d * 6.0f);
-		th.push_back(a + dn * 6.0f + d * 8.0f);
-		fill_clipped(this, th, neck, Color(C_WHITE, 1.0f - face));
-	}
-	// (fewer as it shortens, so they don't crowd together)
-	const float len = (b - a).length() / Math::max(1.0f, (side_spine.shoulder + Vector2(10.0f, 4.0f)).distance_to(head_pos + Vector2(-7.0f, 3.0f)));
-	for (int i = 0; i < 7; i++) {
-		for (int j = 0; j < 4; j++) {
-			float h = hash1(i * 3.3f + j * 11.1f);
-			float u = 0.04f + (i + ((j & 1) ? 0.5f : 0.0f) + (h - 0.5f) * 0.4f) * 0.13f;
-			Vector2 p = lerpv(a, b, u) - dn * (21.0f - j * 8.0f + (h - 0.5f) * 3.0f);
-			if (u < 0.95f && inside(neck, p)) {
-				const float hk = hash1(i * 6.1f + j * 2.9f) * 0.8f;
-				spot(p, (2.0f + 0.8f * h) * (face > 0.0f ? smoothstep(hk, hk + 0.15f, len) : 1.0f), C_SPOT);
-			}
-		}
-	}
-	draw_chest_front(face, neck, a, 27.0f, Vector2(13.0f, 27.0f), C_WHITE, C_SPOT, 2.8f);
-	draw_outline_masked(this, neck, { &torso_inner }, 2.2f, C_OUTLINE);
-}
-
-void LeopardRig::draw_head() {
-	if (std::abs(yaw_head.c) < 0.86f) {
-		draw_face_front(face_c, Math::max(Math::max(yawn * 0.9f, snarl * 0.55f), pant * (0.2f + 0.07f * std::sin(t * 20.0f))), std::abs(yaw_head.c), yaw_head.s);
-		return;
-	}
-	draw_set_transform_matrix(head_xform());
-	const float side_on = std::abs(yaw_head.c);
-	// starting to turn: the muzzle shortens, the skull keeps its width
-	auto P = [side_on](float x, float y) { return Vector2(x > 0.0f ? x * side_on : x, y); };
-	auto line = [this](std::initializer_list<Vector2> pts, const Color &c, float w) { stroke(this, pts, c, w); };
-	const Vector2 LIGHT(-2.0f, -6.0f);
-
-	// Head-local: +x forward, origin mid-cranium. Broad and strong: a domed
-	// skull, a deep muzzle to the nose at x ~ 40, a heavy jaw; small round
-	// ears set back, black-backed.
-
-	// ear: small, round, black at the back with a pale inside; flat when afraid
-	// or snarling
-	{
-		float ef = ear_flick * std::sin(ear_flick * 18.0f) * 0.35f - yawn * 0.4f - snarl * 0.6f - fear * 0.7f - crouch * 0.2f;
-		Vector2 ec = P(-11, -22);
-		draw_shape(ellipse(ec, 8.0f, 8.5f, -0.4f + ef, 16), C_EAR_BACK, 1.8f);
-		safe_fill(this, ellipse(ec + rot(P(2.0f, 1.5f), ef), 5.0f, 6.0f, -0.4f + ef, 12), C_EAR_IN);
-	}
-
-	// jaw: hinge behind the mouth corner; opens to snarl, pant or yawn
-	const float jaw = Math::max(Math::max(yawn * 0.9f, snarl * 0.55f), pant * (0.2f + 0.07f * std::sin(t * 20.0f)));
-	const Vector2 hinge = P(6, 9);
-	auto J = [&](float x, float y) { return hinge + rot(P(x, y) - hinge, jaw); };
-	if (jaw > 0.02f) {
-		draw_gape(this, { P(9, 9), P(18, 9.5f), P(28, 9.5f), P(38, 7) }, { J(9, 13), J(17, 13), J(25, 13), J(34, 13) }, C_MOUTH, C_FLESH, 0.7f, 1.12f);
-		fill_graded(this, catmull_closed({ J(10, 13), J(16, 8.5f), J(22, 7.5f), J(28, 9), J(31, 12.5f), J(24, 16), J(13, 16) }, 3), J(13, 11), C_MOUTH, J(26, 11), C_TONGUE);
-		Vector2 b = J(30.0f, 14.0f);
-		Vector2 u = rot(P(0, -1), jaw), r = rot(P(1, 0), jaw);
-		draw_shape(tri(b - r * 1.9f, b + u * 6.0f, b + r * 1.9f), C_TOOTH, 1.0f);
-	}
-	// chin and lower jaw: white, heavy
-	PackedVector2Array chin = catmull_closed({ J(3, 10), J(17, 12), J(31, 11), J(34, 14), J(27, 19), J(13, 19), J(2, 14) }, 3);
-	draw_shape(chin, C_WHITE, 1.8f);
-
-	// skull and face: broad and domed, the muzzle deep and square-ish
-	PackedVector2Array face = catmull_closed({ P(-21, -2), P(-18, -17), P(-5, -25), P(10, -24), P(22, -18), P(31, -12),
-			P(38, -8), P(41, -2), P(39, 5), P(32, 10), P(20, 12), P(6, 12), P(-9, 12), P(-19, 6) }, 4);
-	safe_fill(this, face, C_FUR);
-	draw_cel(this, face, C_FUR_SHADE, LIGHT);
-	// white whisker pad and the pale patch under the eye
-	safe_fill(this, catmull_closed({ P(22, -4), P(33, -5), P(40, 0), P(37, 7), P(28, 10), P(18, 9), P(15, 3) }, 3), C_WHITE);
-	safe_fill(this, catmull_closed({ P(5, -10), P(14, -12), P(20, -10), P(14, -7), P(6, -7) }, 3), C_PALE);
-	// solid spots: small and close on the forehead, a line down the cheek
-	const Vector2 fs[] = { P(-3, -18), P(3, -21), P(9, -19), P(-9, -13), P(-2, -12), P(4, -15), P(-14, -6), P(-7, -5), P(-15, 3),
-		P(-8, 4), P(-1, 3), P(15, -18) };
-	for (int i = 0; i < 12; i++) {
-		spot(fs[i], 1.4f + 0.6f * hash1(i * 7.1f), C_SPOT);
-	}
-	// whisker-pad dots
-	for (int r = 0; r < 2; r++) {
-		for (int c = 0; c < 4; c++) {
-			spot(P(24.0f + c * 3.5f, 0.5f + r * 3.0f + c * 0.3f), 0.8f, C_SPOT);
-		}
-	}
-	draw_outline_masked(this, face, {}, 2.0f, C_OUTLINE);
-	// nose: broad, pinkish-brown, dark-rimmed
-	PackedVector2Array nose = catmull_closed({ P(33, -9), P(39, -8), P(42, -4), P(39, -1), P(34, -4) }, 3);
-	draw_shape(nose, C_NOSE, 1.5f);
-	line({ P(40, -1), P(39, 4), P(36, 8) }, C_OUTLINE, 1.4f);
-	if (jaw <= 0.02f) {
-		line({ P(37, 8), P(29, 10.5f), P(17, 11) }, C_OUTLINE, 1.8f);
-	} else {
-		draw_shape(tri(P(29, 9.5f), P(31.0f, 9.5f + 7.0f * Math::min(1.0f, jaw * 2.5f)), P(33, 9.5f)), C_TOOTH, 1.0f);
-	}
-	// whiskers: long and white
-	for (int i = 0; i < 3; i++) {
-		Vector2 b = P(31.0f + i * 1.5f, 2.5f + i * 1.8f);
-		line({ b, b + rot(P(20, 0), 0.08f - 0.16f * i) + P(0, 2.0f + i) }, Color(1, 1, 1, 0.65f), 0.9f);
-	}
-
-	// eye: yellow-green, set forward, with a heavy brow
-	{
-		Vector2 ec = P(14, -13);
-		PackedVector2Array eye = catmull_closed({ ec + P(-5.0f, 0.0f), ec + P(-0.5f, -3.4f), ec + P(5.0f, -0.6f), ec + P(0.5f, 2.6f) }, 5);
-		safe_fill(this, eye, C_IRIS);
-		Vector2 ic = ec + eye_look * 0.5f + P(1.6f, 0.4f);
-		spot(ic, 1.8f, C_PUPIL);
-		spot(ic + P(0.8f, -0.8f), 0.65f, Color(1, 1, 1, 0.9f));
-		float lid = Math::clamp(0.25f + (blink > 0 ? std::sin(blink * PI) : 0.0f) * 0.9f + yawn * 0.9f + lie * 0.15f + snarl * 0.25f
-						- look_up * 0.15f + fear * 0.1f,
-				0.0f, 1.0f);
-		float l0 = ec.y - 3.4f + lid * 6.0f;
-		auto lid_y = [&](float x) { return l0 + (x - ec.x) * 0.15f; };
-		PackedVector2Array lp;
-		for (int i = 0; i < eye.size(); i++) {
-			lp.push_back(Vector2(eye[i].x, Math::min(eye[i].y, lid_y(eye[i].x))));
-		}
-		safe_fill(this, lp, C_FUR);
-		draw_closed(this, eye, C_OUTLINE, 1.9f);
-		line({ ec + P(-6, -4.5f + snarl * 1.5f), ec + P(1, -6.0f + snarl * 2.0f), ec + P(7, -3.5f) }, C_OUTLINE, 1.8f);
-		// snarl: the nose wrinkles
-		if (snarl > 0.3f) {
-			line({ P(26, -10), P(30, -12) }, Color(C_OUTLINE, snarl), 1.2f);
-			line({ P(27, -7), P(31, -9) }, Color(C_OUTLINE, snarl), 1.2f);
-		}
-	}
-	draw_set_transform_matrix(Transform2D());
 }

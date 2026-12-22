@@ -5,7 +5,6 @@
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
-#include <godot_cpp/variant/vector3.hpp>
 
 #include <vector>
 
@@ -45,24 +44,6 @@ struct CatShape {
 	// turning round, as a solid body (see project_pose)
 	float turn_time = 0.28f; // the head's; the body follows a little behind
 	float stance_w = 17.0f;  // half the width between the left and right legs
-};
-
-// A head from in front, for a cat without a mane (draw_face_front). Head-local
-// like the profile: x forward, y down; w: half widths across the face.
-struct CatFace {
-	float skull_w, skull_top, skull_bot;
-	float nose_x, nose_y, nose_w;           // tip of the nose
-	float lip_y, muzzle_w, muzzle_base_w;   // bottom of the muzzle; its width at the front and at the face
-	Vector2 eye;
-	float eye_w;
-	Vector2 ear;
-	float ear_w, ear_r;
-	float chin;                             // depth of the lower jaw below the lip
-	float jaw_gape;                         // how far it drops
-	float lid;                              // of the eye covered at rest
-	bool tear_mark = false;
-	Color white, pale, spot, nose, iris, ear_back, ear_in, mouth, tongue, tooth;
-	std::vector<Vector3> spots;             // x, y, distance from the middle (both sides)
 };
 
 struct CatLook {
@@ -197,9 +178,6 @@ protected:
 	void draw_leg(const Leg &leg);
 	void draw_torso();
 	void draw_tail();
-	// turning (c, s: the head's yaw, as in Yaw)
-	void draw_face_front(const CatFace &f, float jaw, float c, float s);
-	void draw_chest_front(float face, const PackedVector2Array &neck, Vector2 at, float neck_r, Vector2 size, const Color &bib, const Color &ink, float r);
 	// A coat's markings run along the spine, so they'd crowd together as it
 	// shortens: how much of the marking with hash h is left (1 side on).
 	float body_len() const;
