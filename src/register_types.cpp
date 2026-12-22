@@ -3,6 +3,8 @@
 #include <godot_cpp/core/defs.hpp>
 #include <godot_cpp/godot.hpp>
 
+#include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/compressed_texture2d.hpp>
 #include <godot_cpp/classes/font_file.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
@@ -42,6 +44,8 @@ static void initialize_baboo(ModuleInitializationLevel p_level) {
 	// classes Godot hands us that our code never names.
 	internal::register_engine_class(CompressedTexture2D::get_class_static(), &CompressedTexture2D::_gde_binding_callbacks);
 	internal::register_engine_class(FontFile::get_class_static(), &FontFile::_gde_binding_callbacks); // HUD fallback font
+	internal::register_engine_class(Image::get_class_static(), &Image::_gde_binding_callbacks); // the cats' spots
+	internal::register_engine_class(ImageTexture::get_class_static(), &ImageTexture::_gde_binding_callbacks);
 	internal::register_engine_class(TileData::get_class_static(), &TileData::_gde_binding_callbacks);
 	internal::register_engine_class(SceneTree::get_class_static(), &SceneTree::_gde_binding_callbacks); // level change
 
