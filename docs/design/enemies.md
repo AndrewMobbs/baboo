@@ -330,12 +330,25 @@ the lion through `BigCat` / `CatRig`, checked against photos):
   log gets you bitten (level 4).
 - **In the water:** after a short reaction (0.4 s if it was watching, 0.8 s
   if not) it swims after a baboon in its river, faster than the baboon can
-  swim. Close in, a short tell (0.2 s), a lurch and a snap. If that lands it
+  swim. Close in, a short tell (0.3 s), a lurch and a snap,
+  aimed most of the way to where the swimmer is heading. If that lands it
   is a **death roll**: the baboon is dragged under in its jaws and drowns,
   which restarts the level. Displays don't scare it.
 - **The escape:** misjudge a jump and get straight out (swim hard for the
-  nearer bank and climb out), and it usually misses. A turn, a
-  missed snap or a lunge still in progress all buy time.
+  nearer bank and climb out), and you usually make it. A turn, a
+  missed snap or a lunge still in progress all buy time. Snapped at while
+  hauling out, the baboon is nipped (0.35 health) but not held.
+- **Tuned with a bot** (`src/croc_bot.h`) that falls in over and over, sees
+  things only after a reaction time (0.3 s on average) and tries to get out in
+  one of several ways. The aim is that getting straight out usually works but
+  may cost health, and that every second in the water makes it worse. Before,
+  a snap at a baboon hauling out did nothing, and one at a baboon swimming
+  toward the jaws closed behind it, so long swims were safer than short ones.
+  Taken, over 2400 falls: making straight for a bank about 1 in 3 (as
+  before); 2-3 s in the water 85% (was 68%); over 3 s 63% (was 39%). Snapped
+  at but unhurt: under 1% (was 16%). Run it with `--headless --fixed-fps 60 --
+  --level=4 --bot-croc=0 --demo=croc-bot --no-lions`;
+  `--croc-tune=bite_lead:0.5,..` tries other values.
 
 ### Water and swimming (done, before the crocodile)
 

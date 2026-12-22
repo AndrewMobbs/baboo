@@ -54,8 +54,11 @@ public:
 	float notice_dist = 520.0f; // from the river's banks
 	float lunge_reach_up = 128.0f; // a bank this far above the surface is too high
 	float tense_time = 0.42f;   // the bank lunge's tell
-	float bite_tense_time = 0.22f;
+	float bite_tense_time = 0.30f;
+	float bite_lead = 0.6f;     // aims a snap at where a swimmer is going: 0 not at all .. 1 fully
+	float miss_time = 0.7f;     // after a missed snap, before the next
 	float bank_damage = 0.35f;
+	float nip_damage = 0.35f;   // snapped at while hauling itself out: hurt, but not held
 	float react_lurk = 0.8f, react_watch = 0.4f; // to a baboon falling in
 	float roll_time = 1.5f;
 
@@ -85,6 +88,10 @@ public:
 		return get_position() + Vector2(b.x * facing, b.y);
 	}
 	float surface() const { return surf; }
+	float river_left() const { return x0; }
+	float river_right() const { return x1; }
+	// Back to lurking, `along` (0..1) its river (for the bot's trials).
+	void reset(float along, int p_facing);
 
 	void _ready() override;
 	void _physics_process(double p_delta) override;

@@ -472,6 +472,11 @@ void Game::_ready() {
 			Crocodile *c = add_croc(p);
 			c->set_target(player);
 			c->log_ai = croc_log;
+			for (const String &a : OS::get_singleton()->get_cmdline_user_args()) {
+				if (a.begins_with("--croc-tune=")) {
+					CrocBot::tune(c, a.substr(12));
+				}
+			}
 		}
 	}
 	if (watch_croc && !crocs.empty()) {
@@ -516,6 +521,12 @@ void Game::_ready() {
 	fruit_set->setup(level->get_fruit_spots(), player);
 	if (demo && demo_name == "cheetah-bot" && !cheetahs.empty()) {
 		cheetah_bot.setup(player, cheetahs[0]);
+		if (DisplayServer::get_singleton()->get_name() == "headless") {
+			set_visible(false);
+		}
+	}
+	if (demo && demo_name == "croc-bot" && !crocs.empty()) {
+		croc_bot.setup(player, crocs);
 		if (DisplayServer::get_singleton()->get_name() == "headless") {
 			set_visible(false);
 		}
@@ -677,6 +688,8 @@ void Game::_ready() {
 			{ 0.3f, "move_left", true }, { 0.3f, "move_up", true },
 			{ 5.0f, "move_left", false }, { 5.0f, "move_up", false },
 		};
+	} else if (demo && demo_name == "croc-bot") {
+		demo_steps = {}; // plays by itself (croc_bot.h)
 	} else if (demo && demo_name == "croc-bank") {
 		// trot to the edge of the river and stand there (use --start=190)
 		demo_steps = {
@@ -975,7 +988,9 @@ void Game::_process(double p_delta) {
 			step_python_demo((float)p_delta);
 		}
 	}
-	if (demo && (demo_name.begins_with("swim") || demo_name.begins_with("croc"))) {
+	if (demo && demo_name == "croc-bot" && !crocs.empty()) {
+		croc_bot.step((float)p_delta);
+	} else if (demo && (demo_name.begins_with("swim") || demo_name.begins_with("croc"))) {
 		static int last_state = -1;
 		static bool last_sink = false;
 		if (player->move_state != last_state || player->sinking != last_sink) {

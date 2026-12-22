@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/shader_material.hpp>
 
 #include "cheetah_bot.h"
+#include "croc_bot.h"
 #include "python_bot.h"
 
 #include <vector>
@@ -62,6 +63,7 @@ class RockPython;
 //                            --demo=python-bot  a bot with human reactions plays the bait-and-grab at a python
 //                              over and over, prints how often it works, and quits (see python_bot.h)
 //                            --demo=cheetah-bot  the same for meeting a cheetah (cheetah_bot.h); --cheetah-tune=..
+//                            --demo=croc-bot  the same for falling in with a crocodile (croc_bot.h); --croc-tune=..
 //                            --python-tune=<name>:<value>,..  override the pythons' tuning (python_bot.cpp)
 //                            --level=<n>|demo  start on levels/level<n>.txt, or levels/demo.txt (the
 //                              development level with every feature). Default 1, or the demo level
@@ -109,6 +111,7 @@ private:
 	std::vector<RockPython *> pythons;
 	PythonBot python_bot; // --demo=python-bot
 	CheetahBot cheetah_bot; // --demo=cheetah-bot
+	CrocBot croc_bot; // --demo=croc-bot
 	Ref<ShaderMaterial> sky_mat;
 	// levels
 	static int next_level;   // set when a level ends or restarts; the reloaded scene starts on it (0: from args)

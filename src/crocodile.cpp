@@ -19,6 +19,7 @@ constexpr float TURN_DEPTH = 2.4f;  // `sub` while turning round, out of sight
 constexpr float LUNGE_TIME = 0.26f, LUNGE_SNAP = 0.19f;
 constexpr float HOLD_TIME = 0.3f, RETURN_TIME = 0.7f;
 constexpr float BITE_TIME = 0.22f, BITE_SNAP = 0.14f;
+constexpr float BITE_LURCH = 24.0f; // rig units
 constexpr float DIVE_TIME = 2.0f;
 // where the jaws are at the top of a lunge (bend() with rise 1, fwd 45, at
 // BITE_X), ahead of the node: lined up under a baboon on a log
@@ -48,6 +49,17 @@ void Crocodile::_ready() {
 	rig->set_name("Rig");
 	add_child(rig);
 	rig->set_body(this);
+}
+
+void Crocodile::reset(float along, int p_facing) {
+	facing = p_facing;
+	ai = AI_LURK;
+	ai_t = vx = rise = fwd = gape = tense = shake = roll = 0.0f;
+	sub = 0.26f;
+	cooldown = react = pause_t = far_t = turn_cool = 0.0f;
+	turn_to = 0;
+	struck = false;
+	set_position(Vector2(Math::lerp(lo(facing), hi(facing), along), surf));
 }
 
 // ---------------------------------------------------------------- body
@@ -326,6 +338,12 @@ void Crocodile::_physics_process(double p_delta) {
 			sub_t = 0.3f;
 			speed_k = 1.0f;
 			float tx = showcase ? (show_side > 0 ? x0 : x1) : bp.x;
+			if (in_river) {
+				// where it will be when the jaws shut, if it doesn't turn back, less
+				// the lurch that carries them there
+				tx = Math::clamp(tx + target->get_velocity().x * (bite_tense_time + BITE_SNAP) * bite_lead, x0 + 46.0f, x1 - 46.0f)
+						- facing * BITE_LURCH * SCALE * bite_lead;
+			}
 			if (std::abs(tx - get_position().x) > 40.0f) {
 				want_face(tx > get_position().x ? 1 : -1);
 			}
@@ -355,7 +373,7 @@ void Crocodile::_physics_process(double p_delta) {
 		case AI_BITE: {
 			const float u = ai_t / BITE_TIME;
 			sub_t = 0.1f;
-			fwd_t = 24.0f * std::sin((float)Math::PI * Math::min(u, 1.0f));
+			fwd_t = BITE_LURCH * std::sin((float)Math::PI * Math::min(u, 1.0f));
 			fwd = fwd_t; // the lurch is quick: no smoothing
 			rise_t = 0.2f;
 			gape_t = ai_t < BITE_SNAP ? 1.0f : 0.0f;
@@ -373,8 +391,12 @@ void Crocodile::_physics_process(double p_delta) {
 					break;
 				}
 			}
+			// hauling itself out, not clear yet
+			if (ai_t >= BITE_SNAP && ai_t - dt < BITE_SNAP && !showcase && target && !target->is_swimming() && target->hurt_timer <= 0.0f && jaws_on_baboon(30.0f)) {
+				target->hurt(nip_damage);
+			}
 			if (ai_t >= BITE_TIME) {
-				cooldown = 0.7f; // missed
+				cooldown = miss_time;
 				set_ai(in_river ? AI_CHASE : AI_WATCH);
 			}
 			break;
