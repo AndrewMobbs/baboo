@@ -3,6 +3,7 @@
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
+#include <godot_cpp/variant/vector3.hpp>
 
 #include <vector>
 
@@ -39,6 +40,27 @@ struct CatShape {
 	// tail
 	float tail_seg = 9.0f, tail_w0 = 8.5f, tail_w1 = 3.6f;
 	Vector2 tail_off = Vector2(-30.0f, -14.0f);
+	// turning round, as a solid body (see project_pose)
+	float turn_time = 0.28f; // the head's; the body follows a little behind
+	float stance_w = 17.0f;  // half the width between the left and right legs
+};
+
+// A head from in front, for a cat without a mane (draw_face_front). Head-local
+// like the profile: x forward, y down; w: half widths across the face.
+struct CatFace {
+	float skull_w, skull_top, skull_bot;
+	float nose_x, nose_y, nose_w;           // tip of the nose
+	float lip_y, muzzle_w, muzzle_base_w;   // bottom of the muzzle; its width at the front and at the face
+	Vector2 eye;
+	float eye_w;
+	Vector2 ear;
+	float ear_w, ear_r;
+	float chin;                             // depth of the lower jaw below the lip
+	float jaw_gape;                         // how far it drops
+	float lid;                              // of the eye covered at rest
+	bool tear_mark = false;
+	Color white, pale, spot, nose, iris, ear_back, ear_in, mouth, tongue, tooth;
+	std::vector<Vector3> spots;             // x, y, distance from the middle (both sides)
 };
 
 struct CatLook {
@@ -54,7 +76,8 @@ struct CatLook {
 // rolling up through the back line on each step), a trot, and a rotary
 // double-suspension gallop with spine flex. Head on springs; a J-curved tail.
 // Poses: stand, sphinx lie-down, yawn, leap, skid, crouch (stalking), coiled
-// (about to spring), snarl, pant, fear, cartoon turnaround.
+// (about to spring), snarl, pant, fear, turning round
+// through facing the viewer (so draw_head() and draw_front() have to as well).
 // Local frame: facing +x, ground contact at y = 0, in rig units.
 class CatRig : public Node2D {
 	GDCLASS(CatRig, Node2D)
@@ -113,6 +136,18 @@ protected:
 	float squash = 0.0f, squash_v = 0.0f;
 	float head_ang = 0.0f, head_ang_v = 0.0f;
 	Vector2 head_pos, head_pos_v;
+
+	// Turning: how far round each part is, -1 (left) .. 1 (right), 0 facing
+	// the viewer. The head leads, then the shoulders, the hips and the tail.
+	struct Yaw {
+		float a = 1.0f;
+		float c = 1.0f; // length left along x, in the local frame (< 0: ahead of the body, past the middle)
+		float s = 0.0f; // 0 side on .. 1 facing the viewer
+	};
+	Yaw yaw_head, yaw_sh, yaw_hip, yaw_tail;
+	float turn_face = 0.0f; // the body's 0 side on .. 1 facing the viewer
+	Vector2 head_at;        // head_pos, as drawn
+	Vector2 hip0, ctrl0, shoulder0; // the spine side on
 	bool head_init = false;
 	Vector2 mane_lag, mane_lag_v; // fur that trails the head's motion
 	float pouch = 0.0f, pouch_v = 0.0f;
@@ -149,6 +184,8 @@ protected:
 	void update_pose(float dt);
 	void solve_leg(Leg &leg);
 	void update_tail(float dt);
+	void update_turn(float dt);
+	void project_pose();
 
 	Vector2 spine_at(float s) const;
 	Vector2 spine_normal(float s) const;
@@ -160,6 +197,13 @@ protected:
 	void draw_leg(const Leg &leg);
 	void draw_torso();
 	void draw_tail();
+	// turning (c, s: the head's yaw, as in Yaw)
+	void draw_face_front(const CatFace &f, float jaw, float c, float s);
+	void draw_chest_front(float face, const PackedVector2Array &neck, Vector2 at, float neck_r, Vector2 size, const Color &bib, const Color &ink, float r);
+	// A coat's markings run along the spine, so they'd crowd together as it
+	// shortens: how much of the marking with hash h is left (1 side on).
+	float body_len() const;
+	float coat_keep(float h) const;
 
 	// --- species hooks ---
 	// coat markings over the filled torso (top/bot: the back and belly lines)

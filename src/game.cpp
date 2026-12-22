@@ -196,13 +196,13 @@ void Game::_ready() {
 	Vector2 spawn = level->get_spawn();
 	int lion_col = -1;
 	bool watch_lion = false;
-	bool lion_pace = false;
+	bool lion_pace = false, lion_turn = false;
 	bool no_lions = false;
 	bool lion_log = false;
 	int cheetah_col = -1;
-	bool no_cheetahs = false, cheetah_log = false, watch_cheetah = false;
+	bool no_cheetahs = false, cheetah_log = false, watch_cheetah = false, cheetah_turn = false;
 	int leopard_col = -1;
-	bool no_leopards = false, leopard_log = false, watch_leopard = false;
+	bool no_leopards = false, leopard_log = false, watch_leopard = false, leopard_turn = false;
 	int croc_col = -1;
 	bool no_crocs = false, croc_log = false, watch_croc = false;
 	int python_col = -1;
@@ -226,12 +226,24 @@ void Game::_ready() {
 			lion_col = 0;
 		} else if (a.begins_with("--lion=")) {
 			lion_col = a.substr(7).to_int();
+		} else if (a == "--lion-turn") {
+			lion_col = 0;
+			lion_turn = true;
+		} else if (a.begins_with("--lion-turn=")) {
+			lion_col = a.substr(12).to_int();
+			lion_turn = true;
 		} else if (a == "--lion-pace") {
 			lion_col = 0;
 			lion_pace = true;
 		} else if (a.begins_with("--lion-pace=")) {
 			lion_col = a.substr(12).to_int();
 			lion_pace = true;
+		} else if (a == "--cheetah-turn") {
+			cheetah_col = 0;
+			cheetah_turn = true;
+		} else if (a.begins_with("--cheetah-turn=")) {
+			cheetah_col = a.substr(15).to_int();
+			cheetah_turn = true;
 		} else if (a == "--cheetah") {
 			cheetah_col = 0;
 		} else if (a.begins_with("--cheetah=")) {
@@ -242,6 +254,12 @@ void Game::_ready() {
 			cheetah_log = true;
 		} else if (a == "--watch=cheetah") {
 			watch_cheetah = true;
+		} else if (a == "--leopard-turn") {
+			leopard_col = 0;
+			leopard_turn = true;
+		} else if (a.begins_with("--leopard-turn=")) {
+			leopard_col = a.substr(15).to_int();
+			leopard_turn = true;
 		} else if (a == "--leopard") {
 			leopard_col = 0;
 		} else if (a.begins_with("--leopard=")) {
@@ -354,6 +372,7 @@ void Game::_ready() {
 		Lion *lion = add_lion(ground_at(lion_col > 0 ? lion_col : Level::cell_of(spawn.x) + (lion_pace ? 12 : 3)));
 		lion->showcase = !lion_pace;
 		lion->pacing = lion_pace;
+		lion->turning = lion_turn;
 	} else if (!no_lions) {
 		for (const Vector2 &p : level->get_lion_spawns()) {
 			Lion *lion = add_lion(p);
@@ -378,7 +397,9 @@ void Game::_ready() {
 	};
 	if (cheetah_col >= 0) {
 		// a demonstration cheetah looping through its gaits and poses
-		add_cheetah(ground_at(cheetah_col > 0 ? cheetah_col : Level::cell_of(spawn.x) + 3))->showcase = true;
+		Cheetah *c = add_cheetah(ground_at(cheetah_col > 0 ? cheetah_col : Level::cell_of(spawn.x) + 3));
+		c->showcase = true;
+		c->turning = cheetah_turn;
 	} else if (!no_cheetahs) {
 		for (const Vector2 &p : level->get_cheetah_spawns()) {
 			Cheetah *c = add_cheetah(p);
@@ -412,6 +433,7 @@ void Game::_ready() {
 		// a demonstration leopard looping through its gaits and poses
 		Leopard *c = add_leopard(ground_at(leopard_col > 0 ? leopard_col : Level::cell_of(spawn.x) + 3));
 		c->showcase = true;
+		c->turning = leopard_turn;
 		c->has_look = true;
 	} else if (!no_leopards) {
 		for (const Vector2 &p : level->get_leopard_spawns()) {

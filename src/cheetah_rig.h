@@ -21,6 +21,8 @@ protected:
 	void draw_tail_end(const PackedVector2Array &poly) override;
 	void draw_front() override; // the neck
 	void draw_head() override;
+
+	CatFace face_c; // the head from in front
 };
 
 } // namespace godot

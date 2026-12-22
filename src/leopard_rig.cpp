@@ -84,6 +84,9 @@ LeopardRig::LeopardRig() {
 	s.tail_w1 = 5.2f;
 	s.tail_off = Vector2(-28.0f, -12.0f);
 
+	s.turn_time = 0.24f;
+	s.stance_w = 16.0f;
+
 	look_c.outline = C_OUTLINE;
 	look_c.fur = C_FUR;
 	look_c.fur_shade = C_FUR_SHADE;
@@ -92,11 +95,41 @@ LeopardRig::LeopardRig() {
 	look_c.fur_far_shade = C_FUR_FAR_SHADE;
 	look_c.belly = C_WHITE;
 	look_c.belly_mix = 0.06f;
+
+	CatFace &f = face_c;
+	f.skull_w = 22.5f;
+	f.skull_top = -25.0f;
+	f.skull_bot = 12.0f;
+	f.nose_x = 41.0f;
+	f.nose_y = -5.5f;
+	f.nose_w = 5.4f;
+	f.lip_y = 10.0f;
+	f.muzzle_w = 11.0f;
+	f.muzzle_base_w = 14.0f;
+	f.eye = Vector2(14.0f, -11.5f);
+	f.eye_w = 10.5f;
+	f.ear = Vector2(-11.0f, -21.0f);
+	f.ear_w = 18.5f;
+	f.ear_r = 8.0f;
+	f.chin = 7.5f;
+	f.jaw_gape = 18.0f;
+	f.lid = 0.25f;
+	f.pale = C_PALE;
+	f.spots = { { 8, -21, 0 }, { 10, -17.5f, 3.5f }, { 6, -20.5f, 7 }, { 8, -17.5f, 10 }, { 2, -18, 14 }, { 2, -12.5f, 18.5f }, { 0, -6, 19.5f }, { 4, -3, 16 }, { 2, 1, 19 }, { 5, 4.5f, 16 } };
+	f.white = C_WHITE;
+	f.spot = C_SPOT;
+	f.nose = C_NOSE;
+	f.iris = C_IRIS;
+	f.ear_back = C_EAR_BACK;
+	f.ear_in = C_EAR_IN;
+	f.mouth = C_MOUTH;
+	f.tongue = C_TONGUE;
+	f.tooth = C_TOOTH;
 }
 
 // A rosette: a broken ring of black blotches round a darker tawny centre.
-void LeopardRig::rosette(Vector2 c, float r, float seed, const Color &ink) {
-	spot(c, r * 0.72f, C_ROSE_IN);
+void LeopardRig::rosette(Vector2 c, float r, float seed, const Color &ink, float squeeze) {
+	spot(c, r * 0.72f * squeeze, C_ROSE_IN);
 	const int n = 4 + (hash1(seed * 3.7f) > 0.5f ? 1 : 0);
 	const float a0 = hash1(seed * 1.9f) * TAU;
 	const int gap = (int)(hash1(seed * 5.3f) * n); // one blotch missing: the ring is open
@@ -105,7 +138,7 @@ void LeopardRig::rosette(Vector2 c, float r, float seed, const Color &ink) {
 			continue;
 		}
 		float a = a0 + TAU * i / n + (hash1(seed + i * 2.1f) - 0.5f) * 0.5f;
-		Vector2 p = c + Vector2(std::cos(a), std::sin(a)) * r;
+		Vector2 p = c + Vector2(std::cos(a) * squeeze, std::sin(a)) * r;
 		float len = r * (0.55f + 0.25f * hash1(seed * 7.0f + i));
 		safe_fill(this, ellipse(p, len * 0.8f, r * 0.24f, a + PI * 0.5f, 10), ink);
 	}
@@ -146,18 +179,19 @@ void LeopardRig::draw_torso_coat(const PackedVector2Array &poly, const std::vect
 				continue;
 			}
 			Vector2 p = at(s, v);
-			if (!inside(poly, p)) {
+			const float keep = coat_keep(hash1(a * 2.7f + b * 41.3f));
+			if (keep < 0.15f || !inside(poly, p)) {
 				continue;
 			}
 			if (v < 0.3f) {
 				// lower flank and belly: solid spots
 				if (h < 0.55f) {
-					spot(p, 2.3f + 1.0f * h, C_SPOT);
+					spot(p, (2.3f + 1.0f * h) * keep, C_SPOT);
 				}
 			} else if (s < 0.1f || s > 0.92f) {
-				spot(p, 2.6f + 0.8f * h, C_SPOT); // rump and shoulder: smaller, solid
+				spot(p, (2.6f + 0.8f * h) * keep, C_SPOT); // rump and shoulder: smaller, solid
 			} else {
-				rosette(p, 6.2f + 1.4f * h, a * 13.0f + b * 3.0f, C_SPOT);
+				rosette(p, (6.2f + 1.4f * h) * keep, a * 13.0f + b * 3.0f, C_SPOT, lerpf(0.5f, 1.0f, body_len()));
 			}
 		}
 	}
@@ -166,7 +200,7 @@ void LeopardRig::draw_torso_coat(const PackedVector2Array &poly, const std::vect
 		float s = (i + 0.3f * hash1(i * 4.3f)) / 12.0f;
 		Vector2 p = at(s, 0.93f);
 		if (inside(poly, p)) {
-			spot(p, 1.9f, C_SPOT);
+			spot(p, 1.9f * coat_keep(hash1(i * 8.3f)), C_SPOT);
 		}
 	}
 }
@@ -281,8 +315,10 @@ void LeopardRig::draw_tail_end(const PackedVector2Array &poly) {
 // A thick, muscular neck, white at the throat, spotted.
 void LeopardRig::draw_front() {
 	const Transform2D H = head_xform();
-	Vector2 a = shoulder + rot(Vector2(10.0f, 4.0f), pitch);
-	Vector2 b = H.xform(Vector2(-8.0f, 4.0f));
+	// turning: the throat goes round to the front, and the neck behind the head
+	const float face = smoothstep(0.55f, 0.95f, yaw_sh.s);
+	Vector2 a = shoulder + rot(Vector2(10.0f * yaw_sh.c, 4.0f), pitch);
+	Vector2 b = H.xform(Vector2(-8.0f * std::abs(yaw_head.c), 4.0f));
 	PackedVector2Array neck = seg_poly(a, 27.0f, b, 19.0f, 2.0f, 2.0f);
 	safe_fill(this, neck, C_FUR);
 	draw_cel(this, neck, C_FUR_SHADE, Vector2(-3.0f, -8.0f));
@@ -299,25 +335,35 @@ void LeopardRig::draw_front() {
 		th.push_back(a + dn * 6.0f + d * 8.0f);
 		TypedArray<PackedVector2Array> r = Geometry2D::get_singleton()->intersect_polygons(th, neck);
 		for (int i = 0; i < r.size(); i++) {
-			safe_fill(this, (PackedVector2Array)r[i], C_WHITE);
+			safe_fill(this, (PackedVector2Array)r[i], Color(C_WHITE, 1.0f - face));
 		}
 	}
+	// (fewer as it shortens, so they don't crowd together)
+	const float len = (b - a).length() / Math::max(1.0f, (shoulder0 + Vector2(10.0f, 4.0f)).distance_to(head_pos + Vector2(-7.0f, 3.0f)));
 	for (int i = 0; i < 7; i++) {
 		for (int j = 0; j < 4; j++) {
 			float h = hash1(i * 3.3f + j * 11.1f);
 			float u = 0.04f + (i + ((j & 1) ? 0.5f : 0.0f) + (h - 0.5f) * 0.4f) * 0.13f;
 			Vector2 p = lerpv(a, b, u) - dn * (21.0f - j * 8.0f + (h - 0.5f) * 3.0f);
 			if (u < 0.95f && inside(neck, p)) {
-				spot(p, 2.0f + 0.8f * h, C_SPOT);
+				const float hk = hash1(i * 6.1f + j * 2.9f) * 0.8f;
+				spot(p, (2.0f + 0.8f * h) * (face > 0.0f ? smoothstep(hk, hk + 0.15f, len) : 1.0f), C_SPOT);
 			}
 		}
 	}
+	draw_chest_front(face, neck, a, 27.0f, Vector2(13.0f, 27.0f), C_WHITE, C_SPOT, 2.8f);
 	draw_outline_masked(this, neck, { &torso_inner }, 2.2f, C_OUTLINE);
 }
 
 void LeopardRig::draw_head() {
+	if (std::abs(yaw_head.c) < 0.86f) {
+		draw_face_front(face_c, Math::max(Math::max(yawn * 0.9f, snarl * 0.55f), pant * (0.2f + 0.07f * std::sin(t * 20.0f))), std::abs(yaw_head.c), yaw_head.s);
+		return;
+	}
 	draw_set_transform_matrix(head_xform());
-	auto P = [](float x, float y) { return Vector2(x, y); };
+	const float side_on = std::abs(yaw_head.c);
+	// starting to turn: the muzzle shortens, the skull keeps its width
+	auto P = [side_on](float x, float y) { return Vector2(x > 0.0f ? x * side_on : x, y); };
 	auto line = [&](std::initializer_list<Vector2> pts, const Color &c, float w) {
 		PackedVector2Array p;
 		for (const Vector2 &v : pts) {

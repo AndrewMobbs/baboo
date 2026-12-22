@@ -22,8 +22,10 @@ protected:
 	void draw_front() override; // the neck
 	void draw_head() override;
 
+	CatFace face_c; // the head from in front
+
 private:
-	void rosette(Vector2 c, float r, float seed, const Color &ink);
+	void rosette(Vector2 c, float r, float seed, const Color &ink, float squeeze); // squeeze: narrowed, on a body turning away
 };
 
 } // namespace godot

@@ -66,12 +66,24 @@ void BigCat::leap(float p_vy, float p_vx) {
 	jump_count++;
 }
 
+void BigCat::step_turning(float dt) {
+	turning_t += dt;
+	// on the spot, then from a walk, snarling
+	const bool walk = std::fmod(turning_t, 4.8f) >= 2.4f;
+	want_speed = (std::fmod(turning_t, 2.4f) < 1.2f ? 1.0f : -1.0f) * (walk ? walk_speed : 2.0f);
+	snarl = walk ? 1.0f : 0.0f;
+}
+
 void BigCat::_physics_process(double p_delta) {
 	if (Engine::get_singleton()->is_editor_hint()) {
 		return;
 	}
 	const float dt = (float)p_delta;
-	think(dt);
+	if (turning) {
+		step_turning(dt);
+	} else {
+		think(dt);
+	}
 	if (kinematic) {
 		grounded = true;
 		leaping = false;

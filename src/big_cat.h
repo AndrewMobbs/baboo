@@ -48,6 +48,9 @@ public:
 	// as its ground, facing the trunk) and reads the velocity it sets.
 	bool kinematic = false;
 	bool climbing = false;
+	// Turning over and over, on the spot and walking, to look at the turn
+	// (--lion-turn and so on), instead of think().
+	bool turning = false;
 	void yawn() { yawn_count++; }
 	void stomp() { stomp_count++; } // forepaws slammed down: dust
 	void leap(float p_vy, float p_vx);
@@ -92,6 +95,8 @@ protected:
 	bool try_strike(float damage, Vector2 knock, float reach, float height = 190.0f);
 
 private:
+	float turning_t = 0.0f;
+	void step_turning(float dt);
 	float prev_vy = 0.0f;
 	bool leaping = false; // in the air from leap(): keeps its run-up speed against a wall it is rising past
 	float leap_vx = 0.0f;

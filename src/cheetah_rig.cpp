@@ -84,6 +84,9 @@ CheetahRig::CheetahRig() {
 	s.tail_w1 = 3.8f;
 	s.tail_off = Vector2(-22.0f, -10.0f);
 
+	s.turn_time = 0.2f;
+	s.stance_w = 11.0f;
+
 	look_c.outline = C_OUTLINE;
 	look_c.fur = C_FUR;
 	look_c.fur_shade = C_FUR_SHADE;
@@ -92,6 +95,37 @@ CheetahRig::CheetahRig() {
 	look_c.fur_far_shade = C_FUR_FAR_SHADE;
 	look_c.belly = C_CREAM;
 	look_c.belly_mix = 0.1f;
+
+	CatFace &f = face_c;
+	f.skull_w = 19.0f;
+	f.skull_top = -22.0f;
+	f.skull_bot = 10.0f;
+	f.nose_x = 36.0f;
+	f.nose_y = -5.0f;
+	f.nose_w = 4.2f;
+	f.lip_y = 8.0f;
+	f.muzzle_w = 8.5f;
+	f.muzzle_base_w = 11.0f;
+	f.eye = Vector2(12.0f, -10.5f);
+	f.eye_w = 9.0f;
+	f.ear = Vector2(-8.0f, -18.0f);
+	f.ear_w = 16.0f;
+	f.ear_r = 7.5f;
+	f.chin = 6.0f;
+	f.jaw_gape = 15.0f;
+	f.lid = 0.18f;
+	f.tear_mark = true;
+	f.pale = C_CREAM;
+	f.spots = { { 6, -19, 0 }, { 8, -16, 4 }, { 4, -18.5f, 7.5f }, { 2, -15, 12 }, { 0, -9, 16 }, { 0, -3, 16.5f }, { 2, 3, 15 }, { 6, -1, 13 } };
+	f.white = C_WHITE;
+	f.spot = C_SPOT;
+	f.nose = C_NOSE;
+	f.iris = C_IRIS;
+	f.ear_back = C_EAR_BACK;
+	f.ear_in = C_EAR_IN;
+	f.mouth = C_MOUTH;
+	f.tongue = C_TONGUE;
+	f.tooth = C_TOOTH;
 }
 
 // Solid round spots, evenly spread (not rosettes), sparser on the pale belly.
@@ -118,7 +152,8 @@ void CheetahRig::draw_torso_coat(const PackedVector2Array &poly, const std::vect
 			Vector2 tp = lerpv(top[i0], top[i0 + 1], w), bp = lerpv(bot[i0], bot[i0 + 1], w);
 			Vector2 p = lerpv(bp, tp, v);
 			float r = (v < 0.25f ? 2.0f : 2.4f) + 0.8f * hash1(a * 5.9f + b * 2.3f);
-			if (inside(poly, p)) {
+			r *= coat_keep(hash1(a * 2.7f + b * 41.3f));
+			if (r > 0.3f && inside(poly, p)) {
 				spot(p, r, C_SPOT);
 			}
 		}
@@ -220,8 +255,10 @@ void CheetahRig::draw_tail_end(const PackedVector2Array &poly) {
 void CheetahRig::draw_front() {
 	const Transform2D H = head_xform();
 	// rooted low in the chest so it doesn't hump above the back line
-	Vector2 a = shoulder + rot(Vector2(12.0f, 6.0f), pitch);
-	Vector2 b = H.xform(Vector2(-6.0f, 3.0f));
+	// turning: the throat goes round to the front, and the neck behind the head
+	const float face = smoothstep(0.55f, 0.95f, yaw_sh.s);
+	Vector2 a = shoulder + rot(Vector2(12.0f * yaw_sh.c, 6.0f), pitch);
+	Vector2 b = H.xform(Vector2(-6.0f * std::abs(yaw_head.c), 3.0f));
 	PackedVector2Array neck = seg_poly(a, 19.0f, b, 12.5f, 1.5f, 1.5f);
 	safe_fill(this, neck, C_FUR);
 	draw_cel(this, neck, C_FUR_SHADE, Vector2(-3.0f, -8.0f));
@@ -240,9 +277,11 @@ void CheetahRig::draw_front() {
 		th.push_back(a + dn * 9.0f + d * 8.0f);
 		TypedArray<PackedVector2Array> r = Geometry2D::get_singleton()->intersect_polygons(th, neck);
 		for (int i = 0; i < r.size(); i++) {
-			safe_fill(this, (PackedVector2Array)r[i], C_CREAM);
+			safe_fill(this, (PackedVector2Array)r[i], Color(C_CREAM, 1.0f - face));
 		}
 	}
+	// (fewer as it shortens, so they don't crowd together)
+	const float len = (b - a).length() / Math::max(1.0f, (shoulder0 + Vector2(12.0f, 6.0f)).distance_to(head_pos + Vector2(-7.0f, 3.0f)));
 	// spots over the nape and the side of the neck, none on the throat
 	for (int i = 0; i < 5; i++) {
 		for (int j = 0; j < 3; j++) {
@@ -250,16 +289,24 @@ void CheetahRig::draw_front() {
 			float u = 0.08f + (i + ((j & 1) ? 0.5f : 0.0f) + (h - 0.5f) * 0.4f) * 0.17f;
 			Vector2 p = lerpv(a, b, u) - dn * (13.0f - j * 7.0f + (h - 0.5f) * 3.0f);
 			if (u < 0.95f && inside(neck, p)) {
-				spot(p, 1.9f + 0.6f * h, C_SPOT);
+				const float hk = hash1(i * 6.1f + j * 2.9f) * 0.8f;
+				spot(p, (1.9f + 0.6f * h) * (face > 0.0f ? smoothstep(hk, hk + 0.15f, len) : 1.0f), C_SPOT);
 			}
 		}
 	}
+	draw_chest_front(face, neck, a, 19.0f, Vector2(9.0f, 24.0f), C_CREAM, C_SPOT, 2.3f);
 	draw_outline_masked(this, neck, { &torso_inner }, 2.2f, C_OUTLINE);
 }
 
 void CheetahRig::draw_head() {
+	if (std::abs(yaw_head.c) < 0.86f) {
+		draw_face_front(face_c, Math::max(Math::max(yawn * 0.9f, snarl * (0.5f + 0.35f * startle)), pant * (0.2f + 0.07f * std::sin(t * 20.0f))), std::abs(yaw_head.c), yaw_head.s);
+		return;
+	}
 	draw_set_transform_matrix(head_xform());
-	auto P = [](float x, float y) { return Vector2(x, y); };
+	const float side_on = std::abs(yaw_head.c);
+	// starting to turn: the muzzle shortens, the skull keeps its width
+	auto P = [side_on](float x, float y) { return Vector2(x > 0.0f ? x * side_on : x, y); };
 	auto line = [&](std::initializer_list<Vector2> pts, const Color &c, float w) {
 		PackedVector2Array p;
 		for (const Vector2 &v : pts) {

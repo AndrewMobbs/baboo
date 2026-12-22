@@ -52,6 +52,7 @@ void CatRig::_process(double p_delta) {
 	t += dt;
 	update_pose(dt);
 	update_tail(dt);
+	project_pose();
 	if (rig::view_rect(this, 600.0f).has_point(body->get_global_position())) {
 		queue_redraw();
 	}
@@ -62,19 +63,15 @@ void CatRig::update_pose(float dt) {
 	const bool ground = body->grounded;
 	const float speed = (body->climbing ? std::abs(vel.y) : std::abs(vel.x)) / shape.scale;
 
-	// --- turnaround: squash through zero width (heavier and slower than the baboon) ---
-	{
-		float tgt = (float)body->facing;
-		float step = dt / 0.16f * 2.0f;
-		facing_vis = tgt > facing_vis ? Math::min(facing_vis + step, tgt) : Math::max(facing_vis - step, tgt);
-	}
-	float fv = Math::clamp(facing_vis, -1.0f, 1.0f);
-	float turn_k = 1.0f - std::abs(fv);
-	set_scale(Vector2((fv < 0 ? -1.0f : 1.0f) * (0.3f + 0.7f * std::abs(fv)), 1.0f + 0.05f * turn_k) * shape.scale);
+	// --- turnaround ---
+	update_turn(dt);
+	set_scale(Vector2(facing_vis < 0.0f ? -1.0f : 1.0f, 1.0f) * shape.scale);
 	const float fsign = facing_vis >= 0 ? 1.0f : -1.0f;
 	// climbing: turned head-up against the trunk, which becomes its ground
 	// (facing the trunk; the local frame's +x points up, +y into the trunk)
-	climb = damp(climb, body->climbing ? 1.0f : 0.0f, 12.0f, dt);
+	// (it's round to face the trunk before it swings up it)
+	const bool round = fsign * body->facing > 0.0f;
+	climb = damp(climb, body->climbing && round ? 1.0f : 0.0f, 12.0f, dt);
 	set_rotation(-fsign * climb * PI * 0.5f);
 	hang = damp(hang, body->tail_hang ? 1.0f : 0.0f, 3.0f, dt);
 
@@ -331,6 +328,11 @@ void CatRig::solve_leg(Leg &leg) {
 		heel = 0.8f + 0.2f * std::sin(PI * s) - 0.8f * s;
 		leg.stance = 0.0f;
 	}
+	if (turn_face > 0.0f && leg.fore == leg.near_side) {
+		// turning on the spot: steps round, one diagonal pair and then the other
+		// (they change places as the drawing is mirrored, half way)
+		g.y -= 13.0f * std::abs(std::sin(PI * facing_vis)) * (1.0f - amp);
+	}
 	if (skid > 0.01f) {
 		g = lerpv(g, Vector2(leg.fore ? neutral + 40.0f : neutral + 18.0f, 0.0f), skid);
 		heel = lerpf(heel, 0.1f, skid);
@@ -373,6 +375,82 @@ void CatRig::solve_leg(Leg &leg) {
 		ik(leg.root, ankle_t, 40.0f * K, 44.0f * K, -1.0f, leg.joint, leg.ankle);
 		leg.contact = leg.ankle + (contact - ankle_t);
 		leg.tip = leg.contact + Vector2(15.0f * shape.paw_k, 0.0f);
+	}
+}
+
+// Turn each part toward `facing`, the head first and the rest after it.
+void CatRig::update_turn(float dt) {
+	const float tgt = (float)body->facing;
+	const float hurry = body->climbing ? 2.0f : 1.0f; // onto a trunk: quickly round, then up it
+	yaw_head.a = Math::move_toward(yaw_head.a, tgt, dt * hurry * 2.0f / shape.turn_time);
+	yaw_sh.a = damp(yaw_sh.a, yaw_head.a, 30.0f * hurry, dt);
+	yaw_hip.a = damp(yaw_hip.a, yaw_sh.a, 30.0f * hurry, dt);
+	yaw_tail.a = damp(yaw_tail.a, yaw_hip.a, 16.0f, dt);
+	const float before = facing_vis;
+	Yaw *parts[] = { &yaw_head, &yaw_sh, &yaw_hip, &yaw_tail };
+	for (Yaw *y : parts) {
+		if (std::abs(y->a - tgt) < 0.004f) {
+			y->a = tgt;
+		}
+		y->c = std::sin(y->a * PI * 0.5f);
+		y->s = std::abs(y->a) >= 1.0f ? 0.0f : std::cos(y->a * PI * 0.5f);
+	}
+	// The drawing is mirrored as the body passes the middle. It's symmetrical
+	// then, and the near and far legs change places, so it doesn't show.
+	const float mid = (yaw_sh.c + yaw_hip.c) * 0.5f;
+	facing_vis = mid != 0.0f ? Math::clamp((yaw_sh.a + yaw_hip.a) * 0.5f, -1.0f, 1.0f) : before;
+	if ((mid < 0.0f) != (facing_vis < 0.0f)) {
+		facing_vis = mid < 0.0f ? -0.0001f : 0.0001f;
+	}
+	if ((before < 0.0f) != (facing_vis < 0.0f)) {
+		phase = fract(phase + 0.5f * (1.0f - gallop)); // each foot carries on with its own step
+	}
+	turn_face = std::sqrt(Math::max(0.0f, 1.0f - mid * mid));
+	if (yaw_sh.a == tgt && yaw_hip.a == tgt) {
+		turn_face = 0.0f;
+	}
+	const float sign = facing_vis < 0.0f ? -1.0f : 1.0f;
+	for (Yaw *y : parts) {
+		y->c *= sign;
+	}
+}
+
+// The pose is worked out side on. Part way round, seen from above, distances
+// along the body shorten and the left and right legs move apart, but limbs,
+// ribcage and head keep their thickness: they're round, not flat.
+void CatRig::project_pose() {
+	hip0 = hip;
+	ctrl0 = spine_ctrl;
+	shoulder0 = shoulder;
+	head_at = head_pos;
+	if (turn_face <= 0.0f && yaw_head.s <= 0.0f && yaw_tail.s <= 0.0f) {
+		return;
+	}
+	const float mid = (yaw_sh.c + yaw_hip.c) * 0.5f;
+	hip.x = hip0.x * yaw_hip.c;
+	shoulder.x = shoulder0.x * yaw_sh.c;
+	const float cx = (hip.x + shoulder.x) * 0.5f;
+	hip.x = Math::min(hip.x, cx - 5.0f);
+	shoulder.x = Math::max(shoulder.x, cx + 5.0f);
+	spine_ctrl.x = cx + (ctrl0.x - (hip0.x + shoulder0.x) * 0.5f) * mid;
+	head_at.x = shoulder.x + (head_pos.x - shoulder0.x) * (yaw_sh.c + yaw_head.c) * 0.5f;
+	pitch *= mid;
+
+	for (Leg &leg : legs) {
+		const Yaw &y = leg.fore ? yaw_sh : yaw_hip;
+		const float from = leg.fore ? shoulder0.x : hip0.x, to = leg.fore ? shoulder.x : hip.x;
+		const float side = (leg.near_side ? -1.0f : 1.0f) * shape.stance_w * y.s;
+		for (Vector2 *p : { &leg.root, &leg.joint, &leg.ankle, &leg.contact, &leg.tip }) {
+			p->x = to + (p->x - from) * y.c + side;
+		}
+	}
+
+	Vector2 prev = tail_pts[0];
+	tail_pts[0].x = hip.x + (prev.x - hip0.x) * yaw_hip.c;
+	for (int i = 1; i <= TAIL_N; i++) {
+		const Vector2 cur = tail_pts[i];
+		tail_pts[i].x = tail_pts[i - 1].x + (cur.x - prev.x) * lerpf(yaw_hip.c, yaw_tail.c, Math::min(1.0f, i / 6.0f));
+		prev = cur;
 	}
 }
 
@@ -437,12 +515,18 @@ Vector2 CatRig::spine_at(float s) const {
 
 Vector2 CatRig::spine_normal(float s) const {
 	float u = 1.0f - s;
-	Vector2 tg = ((spine_ctrl - hip) * (2.0f * u) + (shoulder - spine_ctrl) * (2.0f * s)).normalized();
-	return Vector2(tg.y, -tg.x);
+	Vector2 tg = ((ctrl0 - hip0) * (2.0f * u) + (shoulder0 - ctrl0) * (2.0f * s)).normalized();
+	return Vector2(tg.y * lerpf(yaw_hip.c, yaw_sh.c, s), -tg.x);
 }
 
 Transform2D CatRig::head_xform() const {
-	return Transform2D(head_ang, head_pos);
+	if (yaw_head.s <= 0.0f && yaw_head.c > 0.0f) {
+		return Transform2D(head_ang, head_at);
+	}
+	// past the middle ahead of the body: mirrored
+	const Transform2D h(head_ang * std::abs(yaw_head.c), Vector2());
+	const float m = yaw_head.c < 0.0f ? -1.0f : 1.0f;
+	return Transform2D(Vector2(h.columns[0].x * m, h.columns[0].y), Vector2(h.columns[1].x * m, h.columns[1].y), head_at);
 }
 
 // A soft-edged dot. The coats have hundreds, so they're all one small texture:
@@ -479,14 +563,15 @@ void CatRig::draw_shape(const PackedVector2Array &poly, const Color &fill, float
 void CatRig::draw_torso() {
 	const int N = 26;
 	std::vector<Vector2> top(N + 1), bot(N + 1);
+	const float blades = shape.scap * (1.0f - turn_face); // shortened, they'd be spikes
 	const float pouch_sag = shape.pouch * (1.0f + (pouch - hip.y) * 0.16f);
 	for (int i = 0; i <= N; i++) {
 		float s = (float)i / N;
 		Vector2 c = spine_at(s), n = spine_normal(s);
 		float rt = profile3(s, shape.top_rump, shape.top_waist, shape.top_chest, shape.top_mid);
 		// shoulder blades: two bumps on the back line, near one behind the far one
-		rt += scap_near * 7.0f * shape.scap * std::exp(-std::pow((s - 0.86f) / 0.06f, 2.0f));
-		rt += scap_far * 4.0f * shape.scap * std::exp(-std::pow((s - 0.93f) / 0.05f, 2.0f));
+		rt += scap_near * 7.0f * blades * std::exp(-std::pow((s - 0.86f) / 0.06f, 2.0f));
+		rt += scap_far * 4.0f * blades * std::exp(-std::pow((s - 0.93f) / 0.05f, 2.0f));
 		float rb = profile3(s, shape.bot_rump, shape.bot_waist, shape.bot_chest, shape.bot_mid);
 		if (s > 0.85f) {
 			rb = lerpf(rb, shape.bot_end, smoothstep(0.85f, 1.0f, s));
@@ -496,6 +581,8 @@ void CatRig::draw_torso() {
 		bot[i] = c - n * (rb + (breathe * 1.5f) * smoothstep(0.5f, 0.9f, s));
 		bot[i].y = Math::min(bot[i].y, -2.0f); // lying: belly on the ground
 	}
+	// face on, a cat is narrower than it is deep
+	const float side_on = 1.0f - turn_face, cap = lerpf(1.0f, 0.72f, turn_face);
 	PackedVector2Array poly;
 	for (int i = 0; i <= N; i++) {
 		poly.push_back(top[i]);
@@ -503,7 +590,7 @@ void CatRig::draw_torso() {
 	{ // chest
 		Vector2 a = top[N], b = bot[N], c = (a + b) * 0.5f, r = a - c;
 		for (int k = 1; k < 10; k++) {
-			poly.push_back(c + rot(r, PI * k / 10.0f) * Vector2(1.0f, 1.0f) + rot(Vector2(6.0f, 0), pitch) * std::sin(PI * k / 10.0f));
+			poly.push_back(c + rot(r, PI * k / 10.0f) * Vector2(cap, 1.0f) + rot(Vector2(6.0f * side_on, 0), pitch) * std::sin(PI * k / 10.0f));
 		}
 	}
 	for (int i = N; i >= 0; i--) {
@@ -512,7 +599,7 @@ void CatRig::draw_torso() {
 	{ // rump: fuller round over the haunches
 		Vector2 a = bot[0], b = top[0], c = (a + b) * 0.5f, r = a - c;
 		for (int k = 1; k < 10; k++) {
-			poly.push_back(c + rot(r, PI * k / 10.0f) * 1.08f - rot(Vector2(6.0f, 0), pitch) * std::sin(PI * k / 10.0f));
+			poly.push_back(c + rot(r, PI * k / 10.0f) * Vector2(1.08f * cap, 1.08f) - rot(Vector2(6.0f * side_on, 0), pitch) * std::sin(PI * k / 10.0f));
 		}
 	}
 	torso_poly = poly;
@@ -548,7 +635,7 @@ void CatRig::draw_torso() {
 			float a = -0.3f + 1.6f * k / 8.0f;
 			arc.push_back(hip + rot(Vector2(std::cos(a) * 26.0f + 6.0f, std::sin(a) * 30.0f - 4.0f), pitch));
 		}
-		draw_polyline(arc, look_c.fur_shade, 2.0f, true);
+		draw_polyline(arc, Color(look_c.fur_shade, 1.0f - smoothstep(0.2f, 0.6f, turn_face)), 2.0f, true);
 	}
 	PackedVector2Array closed = poly;
 	closed.push_back(poly[0]);
@@ -557,19 +644,23 @@ void CatRig::draw_torso() {
 
 void CatRig::draw_leg(const Leg &leg) {
 	const bool fore = leg.fore;
-	Color fur = leg.near_side ? look_c.fur : look_c.fur_far;
-	Color shade = leg.near_side ? look_c.fur_shade : look_c.fur_far_shade;
-	const float k = (leg.near_side ? 1.0f : 0.93f) * shape.limb_w, pk = (leg.near_side ? 1.0f : 0.93f) * shape.paw_k;
+	// facing the viewer, both forelegs are near and both hind legs far
+	const float face = fore ? yaw_sh.s : yaw_hip.s;
+	const float far = leg.near_side ? (fore ? 0.0f : smoothstep(0.75f, 1.0f, face)) : (fore ? 1.0f - face * face : 1.0f);
+	const Color fur = look_c.fur.lerp(look_c.fur_far, far);
+	const Color shade = look_c.fur_shade.lerp(look_c.fur_far_shade, far);
+	const float k = lerpf(1.0f, 0.93f, far) * shape.limb_w, pk = lerpf(1.0f, 0.93f, far) * shape.paw_k;
+	const float upper_k = k * lerpf(1.0f, 0.76f, face); // shoulder and thigh are deep, not wide
 	PackedVector2Array limb;
 	PackedVector2Array paw;
 	if (fore) {
-		PackedVector2Array upper = seg_poly(leg.root, 25.0f * k, leg.joint, 14.5f * k, 4.0f * k, 3.5f * k);
+		PackedVector2Array upper = seg_poly(leg.root, 25.0f * upper_k, leg.joint, 14.5f * k, 4.0f * k, 3.5f * k);
 		PackedVector2Array lower = seg_poly(leg.joint, 13.5f * k, leg.ankle, 10.5f * k, 1.5f * k, 3.0f * k, 0.6f);
 		limb = merge(upper, lower);
 		paw = capsule(leg.contact + Vector2(-1.0f, -11.0f) * shape.paw_k, 13.0f * pk, leg.tip + Vector2(-3.0f, -9.5f) * shape.paw_k, 10.5f * pk, 14);
 		paw = merge(paw, capsule(leg.ankle, 10.5f * k, leg.contact + Vector2(0, -11.0f) * shape.paw_k, 11.5f * pk, 10));
 	} else {
-		PackedVector2Array thigh = seg_poly(leg.root, 32.0f * k, leg.joint, 15.0f * k, 7.0f * k, 4.0f * k);
+		PackedVector2Array thigh = seg_poly(leg.root, 32.0f * upper_k, leg.joint, 15.0f * k, 7.0f * k * (1.0f - face), 4.0f * k * (1.0f - face));
 		PackedVector2Array shin = seg_poly(leg.joint, 14.5f * k, leg.ankle, 10.0f * k, 4.5f * k, 1.5f * k, 0.7f);
 		PackedVector2Array meta = seg_poly(leg.ankle, 10.0f * k, leg.contact + Vector2(-2.0f, -10.0f) * shape.paw_k, 10.0f * pk, 0.0f, 0.0f);
 		limb = merge(merge(thigh, shin), meta);
@@ -597,7 +688,7 @@ void CatRig::draw_leg(const Leg &leg) {
 	// toes
 	Vector2 tp = leg.tip + Vector2(-3.0f, -9.0f) * shape.paw_k;
 	for (int i = 0; i < 2; i++) {
-		Vector2 a = tp + Vector2((-5.0f - i * 7.0f) * shape.paw_k, 8.0f * pk);
+		Vector2 a = tp + Vector2(lerpf(-5.0f - i * 7.0f, 6.5f - i * 7.0f, face) * shape.paw_k, 8.0f * pk);
 		PackedVector2Array tl;
 		tl.push_back(a);
 		tl.push_back(a + Vector2(1.0f * shape.paw_k, -7.0f * pk));
@@ -624,6 +715,18 @@ void CatRig::_draw() {
 		return;
 	}
 	// back to front
+	if (turn_face > 0.6f) { // facing the viewer: hindquarters, body, forelegs
+		draw_tail();
+		draw_leg(legs[1]);
+		draw_leg(legs[0]);
+		draw_torso();
+		draw_leg_coat(legs[0], torso_poly); // the thigh's markings, on the haunch in front of it
+		draw_leg(legs[3]);
+		draw_leg(legs[2]);
+		draw_front();
+		draw_head();
+		return;
+	}
 	draw_leg(legs[1]); // far hind
 	draw_leg(legs[3]); // far fore
 	draw_tail();
@@ -632,4 +735,215 @@ void CatRig::_draw() {
 	draw_leg(legs[2]); // near fore
 	draw_front();
 	draw_head();
+}
+
+float CatRig::body_len() const {
+	return clamp01((shoulder.x - hip.x) / Math::max(1.0f, shoulder0.x - hip0.x));
+}
+
+float CatRig::coat_keep(float h) const {
+	return turn_face <= 0.0f ? 1.0f : smoothstep(h * 0.85f, h * 0.85f + 0.15f, body_len());
+}
+
+// The neck (round `at`) and chest from in front: a pale bib down the middle,
+// spotted either side.
+void CatRig::draw_chest_front(float face, const PackedVector2Array &neck, Vector2 at, float neck_r, Vector2 size, const Color &bib, const Color &ink, float r) {
+	if (face <= 0.0f || torso_poly.size() < 3) {
+		return;
+	}
+	Geometry2D *geo = Geometry2D::get_singleton();
+	// on the front of the chest, coming round into view with it
+	const Vector2 c = shoulder + Vector2(size.y * yaw_sh.c, size.y * 0.75f);
+	const TypedArray<PackedVector2Array> parts = geo->intersect_polygons(ellipse(c, size.x * lerpf(0.6f, 1.0f, yaw_sh.s), size.y), merge(torso_inner, neck));
+	for (int i = 0; i < parts.size(); i++) {
+		safe_fill(this, (PackedVector2Array)parts[i], Color(bib, face));
+	}
+	for (int i = 0; i < 7; i++) {
+		for (float d : { -1.0f, 1.0f }) {
+			for (int k = 0; k < 2; k++) {
+				const float h = hash1(i * 5.1f + k * 13.7f + d);
+				const Vector2 p = c + Vector2(d * (size.x + 4.5f + k * 7.5f + 2.0f * h), (i - 3.2f + 0.5f * k + 0.4f * h) * 7.5f);
+				if (geo->is_point_in_polygon(p, torso_inner) && !geo->is_point_in_polygon(p, neck)) {
+					spot(p, r * (0.8f + 0.4f * h) * face, ink);
+				}
+			}
+		}
+	}
+	for (int i = 0; i < 6; i++) { // round the neck, clear of the throat
+		for (float d : { -1.0f, 1.0f }) {
+			const float h = hash1(i * 9.1f + d);
+			const float a = (-75.0f + 22.0f * i) * PI / 180.0f;
+			const Vector2 p = at + Vector2(d * std::cos(a), std::sin(a)) * neck_r * ((i % 2) ? 0.55f : 0.82f);
+			if (std::abs(p.x - c.x) > size.x || p.y < c.y - size.y) {
+				spot(p, r * (0.75f + 0.4f * h) * face, ink);
+			}
+		}
+	}
+}
+
+// A head from in front (c = 0, s = 1) or part way round to it. Points are
+// placed in depth (n: toward the viewer's side when seen side on) on the same
+// skull as the profile, so the features slide round it as it turns.
+void CatRig::draw_face_front(const CatFace &f, float jaw, float c, float s) {
+	draw_set_transform_matrix(head_xform());
+	auto F = [c, s](float x, float y, float n) { return Vector2(x * c - n * s, y); };
+	auto hull = [](std::initializer_list<Vector2> pts) {
+		PackedVector2Array p;
+		for (const Vector2 &v : pts) {
+			p.push_back(v);
+		}
+		p = Geometry2D::get_singleton()->convex_hull(p);
+		if (p.size() > 1) {
+			p.remove_at(p.size() - 1); // convex_hull repeats the first point
+		}
+		return p;
+	};
+	auto line = [&](std::initializer_list<Vector2> pts, const Color &col, float w) {
+		PackedVector2Array p;
+		for (const Vector2 &v : pts) {
+			p.push_back(v);
+		}
+		draw_polyline(p, col, w, true);
+	};
+	// how far a feature on side d of the face is turned to the viewer
+	auto seen = [c, s](float d) { return clamp01(s * 0.9f + d * c * 0.6f); };
+	const Color &out = look_c.outline, &fur = look_c.fur;
+	const float W = f.skull_w, T = f.skull_top, B = f.skull_bot;
+	const float nx = f.nose_x, ny = f.nose_y, ly = f.lip_y, mw = f.muzzle_w, bw = f.muzzle_base_w;
+
+	// ears: the far one first
+	for (float d : { -1.0f, 1.0f }) {
+		const float flat = Math::min(1.0f, yawn * 0.4f + snarl * 0.6f + fear * 0.7f + startle * 0.4f + crouch * 0.2f);
+		const Vector2 ec = F(f.ear.x, f.ear.y + 5.0f * flat, d * (f.ear_w + 2.0f * flat));
+		const float tilt = -d * (0.45f + 0.7f * flat) * s - 0.4f * c;
+		draw_shape(ellipse(ec, f.ear_r, f.ear_r * 1.08f, tilt, 16), f.ear_back, 1.8f);
+		safe_fill(this, ellipse(ec + Vector2(d * s + 1.5f * c, 1.5f), f.ear_r * 0.62f, f.ear_r * 0.72f, tilt, 12), f.ear_in);
+	}
+
+	// mouth and lower jaw
+	const float drop = f.jaw_gape * std::sin(jaw);
+	const float jx = nx - 10.0f, jw = mw * 0.8f;
+	if (jaw > 0.02f) {
+		draw_shape(hull({ F(jx, ly - 3, mw * 0.9f), F(jx, ly - 3, -mw * 0.9f), F(9, ly - 1, bw * 0.85f), F(9, ly - 1, -bw * 0.85f), F(jx - 2, ly + 2 + drop, jw * 0.8f),
+						F(jx - 2, ly + 2 + drop, -jw * 0.8f) }), f.mouth, 1.5f);
+		safe_fill(this, ellipse(F(jx - 6, ly + 1.0f + drop * 0.8f, 0), mw * 0.5f, 1.5f + drop * 0.28f, 0.0f, 14), f.tongue);
+		for (float d : { -1.0f, 1.0f }) {
+			const Vector2 b = F(jx, ly + 2.0f + drop, d * jw * 0.6f);
+			PackedVector2Array tooth;
+			tooth.push_back(b + Vector2(-1.6f, 0.0f));
+			tooth.push_back(b + Vector2(0.0f, -5.0f * Math::min(1.0f, jaw * 2.5f)));
+			tooth.push_back(b + Vector2(1.6f, 0.0f));
+			draw_shape(tooth, f.tooth, 1.0f);
+		}
+	}
+	draw_shape(catmull_closed({ F(jx - 6, ly - 2 + drop, -jw), F(jx - 3, ly + f.chin * 0.55f + drop, -jw * 0.85f), F(jx, ly + f.chin + drop, -jw * 0.35f),
+					   F(jx, ly + f.chin + drop, jw * 0.35f), F(jx - 3, ly + f.chin * 0.55f + drop, jw * 0.85f), F(jx - 6, ly - 2 + drop, jw) }, 3),
+			f.white, 1.8f);
+
+	// skull and muzzle
+	std::vector<Vector2> sk;
+	const Vector2 half[] = { { 0.4f, T }, { 0.82f, T * 0.76f }, { 1.0f, T * 0.3f }, { 0.95f, B * 0.25f }, { 0.68f, B * 0.8f }, { 0.28f, B } };
+	for (int i = 0; i < 6; i++) {
+		sk.push_back(Vector2(half[i].x * W, half[i].y));
+	}
+	for (int i = 5; i >= 0; i--) {
+		sk.push_back(Vector2(-half[i].x * W, half[i].y));
+	}
+	const PackedVector2Array skull = catmull_closed(sk, 4);
+	const PackedVector2Array snout = hull({ F(12, T * 0.75f, 5), F(12, T * 0.75f, -5), F(nx - 5, ny - 4, f.nose_w), F(nx - 5, ny - 4, -f.nose_w), F(nx, ny, f.nose_w), F(nx, ny, -f.nose_w),
+			F(nx - 1, ly - 5, mw), F(nx - 1, ly - 5, -mw), F(nx - 6, ly, mw * 0.85f), F(nx - 6, ly, -mw * 0.85f), F(12, ly, bw), F(12, ly, -bw), F(13, ny + 3, bw), F(13, ny + 3, -bw) });
+	const PackedVector2Array face = merge(skull, snout);
+	safe_fill(this, face, fur);
+	draw_cel(this, face, look_c.fur_shade, Vector2(-2.0f * c, -6.0f));
+	safe_fill(this, hull({ F(11, T * 0.7f, 3), F(11, T * 0.7f, -3), F(nx - 4, ny - 3, f.nose_w * 0.8f), F(nx - 4, ny - 3, -f.nose_w * 0.8f) }), look_c.fur_light.lerp(fur, 0.4f));
+
+	// face spots
+	for (size_t i = 0; i < f.spots.size(); i++) {
+		const Vector3 &v = f.spots[i];
+		for (float d : { -1.0f, 1.0f }) {
+			if (v.z == 0.0f && d > 0.0f) {
+				continue; // on the middle line
+			}
+			const Vector2 p = F(v.x, v.y, d * v.z);
+			const float w = v.z == 0.0f ? 1.0f : seen(d);
+			if (w > 0.2f && Geometry2D::get_singleton()->is_point_in_polygon(p, face)) {
+				spot(p, (1.4f + 0.5f * hash1(i * 7.1f)) * Math::min(1.0f, 0.4f + w), f.spot);
+			}
+		}
+	}
+
+	// white muzzle, whiskers
+	for (float d : { -1.0f, 1.0f }) {
+		const float w = seen(d);
+		if (w < 0.1f) {
+			continue;
+		}
+		const Vector2 pc = F(nx - 5.0f, ly - 4.6f, d * mw * 0.5f);
+		safe_fill(this, ellipse(pc, mw * (0.3f + 0.38f * w), 5.4f, 0.0f, 18), f.white);
+		for (int i = 0; i < 4; i++) {
+			spot(pc + Vector2(-d * (1.0f + (i % 2) * 2.4f) * w, -1.2f + (i / 2) * 2.4f), 0.65f, look_c.fur_shade);
+		}
+		for (int i = 0; i < 3; i++) {
+			const Vector2 b = pc + Vector2(-d * 3.0f * w, i * 1.5f - 0.5f);
+			line({ b, b + Vector2(-d * 17.0f * w, -2.0f + i * 3.2f) }, Color(1, 1, 1, 0.6f), 0.9f);
+		}
+	}
+	{
+		PackedVector2Array closed = face;
+		closed.push_back(face[0]);
+		draw_polyline(closed, out, 2.0f, true);
+	}
+
+	// eyes
+	for (float d : { -1.0f, 1.0f }) {
+		const float w = seen(d);
+		if (w < 0.4f) {
+			continue; // round the far side of the nose
+		}
+		const Vector2 ec = F(f.eye.x, f.eye.y, d * f.eye_w);
+		// x: toward the nose
+		auto E = [&](float x, float y) { return ec + Vector2(x * d * w, y); };
+		safe_fill(this, catmull_closed({ E(-5, 2), E(0, 3.5f), E(5, 3), E(3, 6), E(-3, 5.5f) }, 3), f.pale);
+		const PackedVector2Array eye = catmull_closed({ E(-5.0f, -1.3f), E(-0.5f, -3.8f), E(4.8f, 1.0f), E(0.5f, 2.9f) }, 5);
+		safe_fill(this, eye, f.iris);
+		const Vector2 ic = ec + Vector2((eye_look.x * 0.5f + 1.6f) * c, eye_look.y * 0.4f);
+		spot(ic, 1.9f, hex(0x130c06));
+		spot(ic + Vector2(0.8f, -0.8f), 0.65f, Color(1, 1, 1, 0.9f));
+		const float lid = Math::clamp(f.lid + (blink > 0 ? std::sin(blink * PI) : 0.0f) * 0.9f + yawn * 0.9f + snarl * 0.25f, 0.0f, 1.0f);
+		auto lid_y = [&](float x) { return ec.y - 3.8f + lid * 6.6f + (x - ec.x) * d * 0.25f; };
+		PackedVector2Array lp;
+		for (int i = 0; i < eye.size(); i++) {
+			lp.push_back(Vector2(eye[i].x, Math::min(eye[i].y, lid_y(eye[i].x))));
+		}
+		safe_fill(this, lp, fur);
+		PackedVector2Array ol = eye;
+		ol.push_back(eye[0]);
+		draw_polyline(ol, out, 1.8f, true);
+		if (f.tear_mark) {
+			line({ E(4.4f, 1.2f), F(20, -4, d * bw * 0.6f), F(23, 1, d * mw * 0.98f), F(19, ly - 1, d * bw * 0.92f) }, f.spot, 2.6f);
+		} else {
+			line({ E(4.4f, 1.2f), F(20, -5, d * bw * 0.52f) }, out, 1.4f);
+		}
+		const float bl = snarl * 1.6f;
+		line({ E(-5.5f, -4.2f), E(0, -5.8f + bl), E(6, -2.6f + bl) }, out, 1.6f);
+	}
+
+	// nose, and the lip below it
+	const float nw = f.nose_w;
+	draw_shape(catmull_closed({ F(nx - 4, ny - 3, nw), F(nx - 4, ny - 3, -nw), F(nx, ny, -nw * 0.8f), F(nx + 1, ny + 3.5f, -1), F(nx + 1, ny + 3.5f, 1), F(nx, ny, nw * 0.8f) }, 3), f.nose, 1.4f);
+	line({ F(nx, ny + 3.5f, 0), F(nx - 1, ly - 3.5f, 0) }, out, 1.4f);
+	for (float d : { -1.0f, 1.0f }) {
+		if (seen(d) > 0.3f) {
+			line({ F(nx - 1, ly - 3.5f, 0), F(nx - 3, ly - 0.3f, d * mw * 0.4f), F(nx - 8, ly, d * mw * 0.85f), F(14, ly - 1.0f, d * bw * 0.9f) }, out, 1.6f);
+			if (jaw > 0.02f) {
+				const Vector2 b = F(nx - 7, ly - 0.5f, d * mw * 0.6f);
+				PackedVector2Array tooth;
+				tooth.push_back(b + Vector2(-1.7f, 0.0f));
+				tooth.push_back(b + Vector2(0.0f, 6.5f * Math::min(1.0f, jaw * 2.5f)));
+				tooth.push_back(b + Vector2(1.7f, 0.0f));
+				draw_shape(tooth, f.tooth, 1.0f);
+			}
+		}
+	}
+	draw_set_transform_matrix(Transform2D());
 }

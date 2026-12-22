@@ -18,6 +18,9 @@ protected:
 	void draw_tail_end(const PackedVector2Array &poly) override;
 	void draw_front() override; // the mane
 	void draw_head() override;
+
+private:
+	void draw_head_front(float c, float s); // turning: the head from in front, or part way round to it
 };
 
 } // namespace godot

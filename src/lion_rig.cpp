@@ -88,6 +88,16 @@ void LionRig::draw_front() {
 		Hp(34, 6, 0.0f),                                             // (behind the face)
 		Hp(30, -14, 0.0f),
 	};
+	// Turning: from in front, a full ring round the face and down over the chest.
+	const float ring = smoothstep(0.35f, 0.85f, yaw_head.s);
+	const float side_on = std::abs(yaw_head.c);
+	if (ring > 0.0f) {
+		for (int i = 0; i < 12; i++) {
+			const float a = (-75.0f - 30.0f * i) * PI / 180.0f; // the same way round as ctrl
+			const Vector2 q(std::cos(a) * 51.0f, 4.0f + std::sin(a) * (std::sin(a) > 0.0f ? 72.0f : 52.0f));
+			ctrl[i] = lerpv(ctrl[i], H.xform(q) + Vector2(mane_lag.x * side_on, mane_lag.y) * 0.6f, ring);
+		}
+	}
 	PackedVector2Array base = catmull_closed(ctrl, 4);
 	Vector2 centroid;
 	for (int i = 0; i < base.size(); i++) {
@@ -103,7 +113,8 @@ void LionRig::draw_front() {
 	for (int i = 0; i < nb; i++) {
 		Vector2 p = base[i];
 		Vector2 hl = Hinv.xform(p);
-		if (hl.x > 18.0f && hl.y < 36.0f) {
+		const bool face_front = hl.x > 18.0f && hl.y < 36.0f;
+		if (face_front && ring < 0.3f) {
 			continue; // the face front: no tufts
 		}
 		Vector2 tg = (base[(i + 1) % nb] - base[(i - 1 + nb) % nb]).normalized();
@@ -112,19 +123,21 @@ void LionRig::draw_front() {
 			nr = -nr;
 		}
 		// locks hang back and down (and stream back at speed) rather than bristling out
-		Vector2 fall = Vector2(-0.55f - run * 0.6f, 0.65f).normalized();
+		Vector2 fall = Vector2((-0.55f - run * 0.6f) * side_on, 0.65f).normalized();
 		Vector2 dn = (nr + fall * 0.9f).normalized();
 		Vector2 side(-dn.y, dn.x);
 		float len = 12.0f + 7.0f * hash1((float)i + 0.5f);
 		len *= 0.8f + 0.5f * smoothstep(-10.0f, 40.0f, (p - H.get_origin()).y); // longer lower down
-		Vector2 flow = mane_lag * 0.8f + Vector2(-run * 9.0f, 2.0f) + side * std::sin(t * 2.2f + i * 0.7f) * 1.2f;
-		Vector2 tip = p + dn * len + flow + side * 2.5f; // a slight curl
+		const float grow = face_front ? ring : 1.0f; // these come in as it turns
+		len *= grow;
+		Vector2 flow = mane_lag * 0.8f * (1.0f - ring) + Vector2(-run * 9.0f, 2.0f) + side * std::sin(t * 2.2f + i * 0.7f) * 1.2f;
+		Vector2 tip = p + dn * len + flow + side * 2.5f * grow; // a slight curl
 		PackedVector2Array tf;
-		tf.push_back(p - side * 6.0f - dn * 4.0f);
-		tf.push_back(p - side * 6.5f + dn * (len * 0.5f));
+		tf.push_back(p - side * 6.0f * grow - dn * 4.0f);
+		tf.push_back(p - side * 6.5f * grow + dn * (len * 0.5f));
 		tf.push_back(tip);
-		tf.push_back(p + side * 5.0f + dn * (len * 0.62f));
-		tf.push_back(p + side * 6.0f - dn * 4.0f);
+		tf.push_back(p + side * 5.0f * grow + dn * (len * 0.62f));
+		tf.push_back(p + side * 6.0f * grow - dn * 4.0f);
 		PackedVector2Array m = merge(mane, tf);
 		if (m.size() > 2) {
 			mane = m;
@@ -132,12 +145,12 @@ void LionRig::draw_front() {
 		}
 	}
 	// fill: golden near the face, rich brown, near-black at the outer tips
-	const Vector2 face_c = H.xform(Vector2(20.0f, 2.0f));
+	const Vector2 face_c = H.xform(Vector2(20.0f * side_on, 2.0f));
 	if (mane.size() > 2 && !Geometry2D::get_singleton()->triangulate_polygon(mane).is_empty()) {
 		PackedColorArray cols;
 		cols.resize(mane.size());
 		for (int i = 0; i < mane.size(); i++) {
-			float dd = mane[i].distance_to(face_c);
+			float dd = mane[i].distance_to(face_c) * lerpf(1.0f, 1.25f, ring);
 			Color c = C_MANE_IN.lerp(C_MANE_MID, smoothstep(30.0f, 75.0f, dd));
 			c = c.lerp(C_MANE_OUT, smoothstep(65.0f, 115.0f, dd) * 0.85f);
 			cols.set(i, c);
@@ -162,8 +175,14 @@ void LionRig::draw_front() {
 }
 
 void LionRig::draw_head() {
+	const float side_on = std::abs(yaw_head.c);
+	if (side_on < 0.86f) {
+		draw_head_front(side_on, yaw_head.s);
+		return;
+	}
 	draw_set_transform_matrix(head_xform());
-	auto P = [](float x, float y) { return Vector2(x, y); };
+	// starting to turn: the muzzle shortens, the skull keeps its width
+	auto P = [side_on](float x, float y) { return Vector2(x > 0.0f ? x * side_on : x, y); };
 	auto line = [&](std::initializer_list<Vector2> pts, const Color &c, float w) {
 		PackedVector2Array p;
 		for (const Vector2 &v : pts) {
@@ -316,3 +335,181 @@ void LionRig::draw_head() {
 	draw_set_transform_matrix(Transform2D());
 }
 
+// The head from in front (c = 0, s = 1) or part way round to it. Points are
+// placed in depth (n: toward the viewer's side when seen side on) on the same
+// skull as the profile, so the features slide round it as it turns.
+void LionRig::draw_head_front(float c, float s) {
+	draw_set_transform_matrix(head_xform());
+	auto F = [c, s](float x, float y, float n) { return Vector2(x * c - n * s, y); };
+	auto hull = [](std::initializer_list<Vector2> pts) {
+		PackedVector2Array p;
+		for (const Vector2 &v : pts) {
+			p.push_back(v);
+		}
+		p = Geometry2D::get_singleton()->convex_hull(p);
+		if (p.size() > 1) {
+			p.remove_at(p.size() - 1); // convex_hull repeats the first point
+		}
+		return p;
+	};
+	auto line = [&](std::initializer_list<Vector2> pts, const Color &col, float w) {
+		PackedVector2Array p;
+		for (const Vector2 &v : pts) {
+			p.push_back(v);
+		}
+		draw_polyline(p, col, w, true);
+	};
+	const Vector2 LIGHT(-2.0f * c, -6.0f);
+	const float jaw = Math::max(Math::max(yawn * 0.95f, snarl * 0.45f), pant * (0.17f + 0.06f * std::sin(t * 18.0f)));
+
+	// face ruff
+	{
+		const Vector2 rc(9.0f * c, 3.0f);
+		PackedVector2Array ruff = ellipse(rc, 37.0f, 43.0f, 0.0f, 36);
+		PackedVector2Array tufted = ruff;
+		for (int i = 0; i < ruff.size(); i += 2) {
+			const Vector2 p = ruff[i];
+			const Vector2 nr = (p - rc).normalized();
+			const Vector2 tg(-nr.y, nr.x);
+			PackedVector2Array tf;
+			tf.push_back(p - tg * 5.0f - nr * 3.0f);
+			tf.push_back(p + nr * (6.0f + 3.0f * hash1((float)i)) + Vector2(-2.5f * c, 1.5f));
+			tf.push_back(p + tg * 5.0f - nr * 3.0f);
+			PackedVector2Array m = merge(tufted, tf);
+			if (m.size() > 2) {
+				tufted = m;
+			}
+		}
+		draw_shape(tufted, C_RUFF, 0.0f);
+		draw_cel(this, tufted, C_MANE_IN, LIGHT);
+		PackedVector2Array closed = tufted;
+		closed.push_back(tufted[0]);
+		draw_polyline(closed, Color(C_OUTLINE, 0.7f), 1.6f, true);
+	}
+
+	// ears: the far one first
+	for (float d : { -1.0f, 1.0f }) {
+		const float flat = yawn * 0.4f + snarl * 0.55f + crouch * 0.2f;
+		const Vector2 ec = F(-6.0f, -34.0f + 5.0f * flat, d * 26.0f);
+		const float tilt = -d * (0.45f + flat) * s - 0.35f * c;
+		draw_shape(ellipse(ec, 10.5f, 11.5f, tilt, 18), C_TUFT, 2.0f);
+		safe_fill(this, ellipse(ec + Vector2(d * 1.5f * s + 2.0f * c, 2.0f), 6.8f, 8.0f, tilt, 14), C_EAR_IN);
+	}
+
+	// lower jaw, dropping open below the muzzle
+	const float drop = 24.0f * std::sin(jaw);
+	if (jaw > 0.02f) {
+		const PackedVector2Array mouth = hull({ F(52, 8, 11), F(52, 8, -11), F(20, 12, 14), F(20, 12, -14), F(46, 17 + drop, 9), F(46, 17 + drop, -9) });
+		draw_shape(mouth, C_MOUTH, 1.8f);
+		safe_fill(this, ellipse(F(38, 17.0f + drop * 0.8f, 0), 7.0f, 2.0f + drop * 0.3f, 0.0f, 16), C_TONGUE);
+	}
+	const PackedVector2Array chin = catmull_closed({ F(40, 13 + drop, -14), F(43, 19 + drop, -12), F(46, 23.5f + drop, -5), F(46, 23.5f + drop, 5),
+			F(43, 19 + drop, 12), F(40, 13 + drop, 14) }, 3);
+	if (jaw > 0.02f) {
+		for (float d : { -1.0f, 1.0f }) {
+			PackedVector2Array tooth;
+			const Vector2 b = F(52, 19.0f + drop, d * 6.5f);
+			tooth.push_back(b + Vector2(-2.4f, 0.0f));
+			tooth.push_back(b + Vector2(0.0f, -8.0f * Math::min(1.0f, jaw * 2.5f)));
+			tooth.push_back(b + Vector2(2.4f, 0.0f));
+			draw_shape(tooth, C_TOOTH, 1.1f);
+		}
+	}
+
+	// skull, and the long muzzle standing out from it
+	const float X = 1.5f * c;
+	const PackedVector2Array skull = catmull_closed({ Vector2(X - 11, -31), Vector2(X + 11, -31), Vector2(X + 22, -25), Vector2(X + 26.5f, -11), Vector2(X + 25, 4),
+			Vector2(X + 17, 16), Vector2(X + 7, 21), Vector2(X - 7, 21), Vector2(X - 17, 16), Vector2(X - 25, 4), Vector2(X - 26.5f, -11), Vector2(X - 22, -25) }, 4);
+	const PackedVector2Array snout = hull({ F(18, -27, 7), F(18, -27, -7), F(56, -18, 8), F(56, -18, -8), F(65, -11, 7), F(65, -11, -7), F(62, 4, 13), F(62, 4, -13),
+			F(56, 12, 13), F(56, 12, -13), F(30, 16, 16), F(30, 16, -16), F(28, 2, 16), F(28, 2, -16) });
+	PackedVector2Array face = merge(skull, snout);
+	draw_shape(chin, C_MUZZLE.lerp(C_FUR, 0.35f), 2.0f);
+	safe_fill(this, face, C_FUR);
+	draw_cel(this, face, C_FUR_SHADE, LIGHT);
+
+	// the bridge of the nose, lit, between darker sides
+	safe_fill(this, hull({ F(14, -28, 5), F(14, -28, -5), F(58, -14, 7.5f), F(58, -14, -7.5f) }), C_FUR_LIGHT.lerp(C_FUR, 0.35f));
+	// how far a feature on side d of the face is turned to the viewer
+	auto seen = [c, s](float d) { return clamp01(s * 0.9f + d * c * 0.6f); };
+
+	// whisker pads
+	const Color pad_col = C_MUZZLE.lerp(C_FUR, 0.25f);
+	for (float d : { -1.0f, 1.0f }) {
+		const float w = seen(d);
+		if (w < 0.1f) {
+			continue;
+		}
+		const Vector2 pc = F(57.0f, 4.5f, d * 7.0f);
+		safe_fill(this, ellipse(pc, 4.0f + 5.0f * w, 8.6f, 0.0f, 20), pad_col);
+		for (int r = 0; r < 3; r++) {
+			for (int k = 0; k < 3; k++) {
+				spot(pc + Vector2(-d * (k * 3.0f - 1.0f) * w, -1.5f + r * 3.0f), 0.85f, C_FUR_SHADE);
+			}
+		}
+		for (int i = 0; i < 3; i++) {
+			const Vector2 b = pc + Vector2(-d * 4.0f * w, i * 2.4f);
+			line({ b, b + Vector2(-d * 27.0f * w, -3.0f + i * 5.0f) }, Color(1, 1, 1, 0.5f), 1.0f);
+		}
+	}
+	{
+		PackedVector2Array closed = face;
+		closed.push_back(face[0]);
+		draw_polyline(closed, C_OUTLINE, 2.2f, true);
+	}
+
+	// eyes
+	for (float d : { -1.0f, 1.0f }) {
+		const float w = seen(d);
+		if (w < 0.4f) {
+			continue; // round the far side of the bridge
+		}
+		const Vector2 ec = F(18.0f, -16.5f, d * 13.0f);
+		// x: toward the nose
+		auto E = [&](float x, float y) { return ec + Vector2(x * d * w, y); };
+		safe_fill(this, catmull_closed({ E(-7, 3), E(0, 5), E(7, 5), E(5, 8.5f), E(-3, 8) }, 3), C_MUZZLE); // pale patch under it
+		const PackedVector2Array eye = catmull_closed({ E(-6.8f, -2.0f), E(-1.0f, -5.0f), E(6.5f, 1.8f), E(0.5f, 3.6f) }, 5);
+		safe_fill(this, eye, C_IRIS);
+		const Vector2 ic = ec + Vector2(eye_look.x * 0.6f * c + 2.4f * c, 0.2f + eye_look.y * 0.5f);
+		spot(ic, 2.5f, C_PUPIL);
+		spot(ic + Vector2(1.0f, -1.1f), 0.85f, Color(1, 1, 1, 0.9f));
+		const float lid = Math::clamp(0.3f + (blink > 0 ? std::sin(blink * PI) : 0.0f) * 0.9f + yawn * 0.9f + snarl * 0.2f, 0.0f, 1.0f);
+		auto lid_y = [&](float x) { return ec.y - 5.0f + lid * 8.6f + (x - ec.x) * d * 0.3f; };
+		PackedVector2Array lp;
+		for (int i = 0; i < eye.size(); i++) {
+			lp.push_back(Vector2(eye[i].x, Math::min(eye[i].y, lid_y(eye[i].x))));
+		}
+		safe_fill(this, lp, C_FUR);
+		const Vector2 l0 = E(-6.8f, 0.0f), l1 = E(6.5f, 0.0f);
+		line({ Vector2(l0.x, lid_y(l0.x)), Vector2(l1.x, lid_y(l1.x)) }, C_OUTLINE, 1.7f);
+		PackedVector2Array ol = eye;
+		ol.push_back(eye[0]);
+		draw_polyline(ol, C_OUTLINE, 1.9f, true);
+		line({ E(6.0f, 2.0f), F(34, -7, d * 9.0f), F(46, -1, d * 10.0f) }, C_TEAR, 1.7f); // tear line
+		const float bl = snarl * 1.8f;
+		safe_fill(this, catmull_closed({ E(-9, -5), E(-3, -9.5f + bl), E(6, -7.0f + bl), E(8, -2.5f), E(1, -5), E(-7, -3) }, 3), C_FUR_SHADE);
+		line({ E(-8, -3.5f), E(0, -5.6f), E(8, -1.8f) }, C_OUTLINE, 1.8f);
+	}
+
+	// nose, and the lip below it
+	draw_shape(catmull_closed({ F(60, -15, 8), F(60, -15, -8), F(66, -10, -8), F(67, -4, -2), F(67, -4, 2), F(66, -10, 8) }, 3), C_NOSE, 1.8f);
+	for (float d : { -1.0f, 1.0f }) {
+		if (seen(d) > 0.3f) {
+			line({ F(66, -8.5f, d * 6.0f), F(67, -6.5f, d * 3.0f) }, C_NOSE_DARK, 2.0f);
+		}
+	}
+	line({ F(67, -3, 0), F(65, 7, 0) }, C_OUTLINE, 1.6f);
+	for (float d : { -1.0f, 1.0f }) {
+		if (seen(d) > 0.3f) {
+			line({ F(65, 7, 0), F(61, 12.5f, d * 5.0f), F(52, 13.5f, d * 11.0f), F(40, 11.5f, d * 15.0f) }, C_OUTLINE, 1.8f);
+			if (jaw > 0.02f) {
+				PackedVector2Array tooth;
+				const Vector2 b = F(56, 12.5f, d * 7.5f);
+				tooth.push_back(b + Vector2(-2.5f, 0.0f));
+				tooth.push_back(b + Vector2(0.0f, 10.0f * Math::min(1.0f, jaw * 2.5f)));
+				tooth.push_back(b + Vector2(2.5f, 0.0f));
+				draw_shape(tooth, C_TOOTH, 1.2f);
+			}
+		}
+	}
+	draw_set_transform_matrix(Transform2D());
+}
