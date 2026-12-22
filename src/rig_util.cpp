@@ -8,9 +8,11 @@ namespace godot {
 namespace rig {
 
 Rect2 view_rect(const CanvasItem *ci, float margin) {
-	return ci->get_viewport_transform().affine_inverse().xform(ci->get_viewport_rect()).grow(margin);
+	// the canvas transform (the camera) only: get_viewport_transform() also has
+	// the window's stretch, which get_viewport_rect() doesn't, so on a screen
+	// larger than the design size it gives just the top left of the view
+	return ci->get_canvas_transform().affine_inverse().xform(ci->get_viewport_rect()).grow(margin);
 }
-
 
 void ik(Vector2 root, Vector2 target, float l1, float l2, float bend, Vector2 &joint, Vector2 &end) {
 	Vector2 d = target - root;

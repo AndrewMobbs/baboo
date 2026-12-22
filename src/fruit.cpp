@@ -65,11 +65,15 @@ void star(CanvasItem *ci, Vector2 c, float r, Color col) {
 } // namespace
 
 void FruitSet::draw_prize(CanvasItem *ci, Vector2 c, int kind, float s, float glow) const {
-	const Transform2D at(0.0f, Vector2(s, s), 0.0f, c);
+	// Placed with draw_set_transform, not draw_mesh's own transform: Godot leaves
+	// that one out of the item's bounds, and culls the lot as if it were at the
+	// origin whenever nothing else is drawn on screen.
+	ci->draw_set_transform(c, 0.0f, Vector2(s, s));
 	if (glow > 0.0f) {
-		ci->draw_mesh(glow_mesh, Ref<Texture2D>(), at, Color(1.0f, 1.0f, 1.0f, glow));
+		ci->draw_mesh(glow_mesh, Ref<Texture2D>(), Transform2D(), Color(1.0f, 1.0f, 1.0f, glow));
 	}
-	ci->draw_mesh(prize_mesh[Math::clamp(kind, 0, 3)], Ref<Texture2D>(), at);
+	ci->draw_mesh(prize_mesh[Math::clamp(kind, 0, 3)], Ref<Texture2D>());
+	ci->draw_set_transform(Vector2());
 }
 
 namespace {
