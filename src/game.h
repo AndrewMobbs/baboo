@@ -3,6 +3,8 @@
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 
+#include "python_bot.h"
+
 #include <vector>
 
 namespace godot {
@@ -56,6 +58,9 @@ class RockPython;
 //                            --demo=python|python-bait  (use with --at=13640,1500, the fork under the demo level's
 //                              python): leap up onto its bough and get bitten / edge in, skip back at its tell so
 //                              the strike falls short, then go up while it gathers itself
+//                            --demo=python-bot  a bot with human reactions plays the bait-and-grab at a python
+//                              over and over, prints how often it works, and quits (see python_bot.h)
+//                            --python-tune=<name>:<value>,..  override the pythons' tuning (python_bot.cpp)
 //                            --level=<n>|demo  start on levels/level<n>.txt, or levels/demo.txt (the
 //                              development level with every feature). Default 1, or the demo level
 //                              when a showcase/demo argument (--demo, --lion, --start, --at, ...) is
@@ -100,6 +105,7 @@ private:
 	std::vector<Leopard *> leopards;
 	std::vector<Crocodile *> crocs;
 	std::vector<RockPython *> pythons;
+	PythonBot python_bot; // --demo=python-bot
 	Ref<ShaderMaterial> sky_mat;
 	// levels
 	static int next_level;   // set when a level ends; the reloaded scene starts on it (0: from args)

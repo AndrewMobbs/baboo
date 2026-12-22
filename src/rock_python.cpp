@@ -276,6 +276,12 @@ void RockPython::set_ai(int s) {
 	struck = false;
 }
 
+void RockPython::reset() {
+	ai = AI_REST;
+	ai_t = cool = cock = aim = draw = ext = gape = notice_t = far_t = 0.0f;
+	struck = false;
+}
+
 void RockPython::_physics_process(double p_delta) {
 	if (Engine::get_singleton()->is_editor_hint()) {
 		return;
@@ -344,7 +350,6 @@ void RockPython::_physics_process(double p_delta) {
 					goal += Vector2(v.x * facing, v.y) * strike_time * 0.6f;
 				}
 				// the jaws go from where they are straight to the mark, as far as they reach
-				const float reach = NECK + HEAD_LEN * 0.65f - 4.0f;
 				if (goal.distance_to(base) > reach) {
 					goal = base + (goal - base).normalized() * reach;
 				}

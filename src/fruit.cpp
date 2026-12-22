@@ -131,6 +131,13 @@ void FruitSet::setup(const std::vector<FruitSpot> &p_spots, Baboon *p_player) {
 	collected = 0;
 }
 
+void FruitSet::debug_reset() {
+	for (Item &it : items) {
+		it.taken = false;
+	}
+	collected = 0;
+}
+
 void FruitSet::debug_take_all_but(int keep) {
 	if (!player) {
 		return;

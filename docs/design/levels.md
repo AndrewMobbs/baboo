@@ -36,7 +36,7 @@ every feature in one map, and the showcase and scripted-demo arguments use it.
   The checker classes each gap by these limits. The limits come from the
   baboon's tuning in `src/baboon.h`.
 - **Fruit grows steadily.** Every fruit must be gathered to finish a level,
-  so the counts climb with the level: 31, 52, 60, 67, 83, 76. Level 6 has
+  so the counts climb with the level: 31, 52, 60, 67, 83, 78. Level 6 has
   fewer trees but harder ground.
 
 ## Kopjes (granite)

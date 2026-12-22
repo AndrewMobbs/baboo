@@ -46,18 +46,23 @@ public:
 	static constexpr float NECK_R = 10.5f; // behind the head
 
 	// --- tuning ---
-	// Distances from the base to the baboon's chest. The jaws reach about
-	// NECK + 0.65 HEAD_LEN (~205) from the base, and bite within hit_radius of
-	// the body line (+-24 along it): ~250 in all. It strikes a little inside
-	// that, so a baboon that skips back at the tell gets clear.
+	// Distances from the base to the baboon's chest. The jaws go out `reach`
+	// from the base (~201), and bite within hit_radius of the body line (+-24
+	// along it): ~245 in all, about where it's drawn to strike from. So a
+	// baboon that backs off at the tell gets clear; one that stops dead, or
+	// comes on, mostly doesn't. Tuned with the bot (python_bot.h) for ordinary
+	// reactions (0.3 s): a trotting baboon goes ~100 px on before it even
+	// starts back, and the window after a miss has to cover a moment's
+	// hesitation, the jump up, a fruit, and getting out again.
 	float notice_range = 520.0f; // the baboon spots it
 	float watch_range = 380.0f;  // it rises into the S
-	float strike_range = 225.0f; // it strikes
+	float strike_range = 240.0f; // it strikes
+	float reach = NECK + HEAD_LEN * 0.65f - 4.0f; // how far from the base a lunge goes
 	float hit_radius = 22.0f;
 	float damage = 0.3f;
-	float draw_time = 0.4f;     // the tell before each strike: long enough to skip back out of reach
-	float strike_time = 0.13f, hold_time = 0.12f, recoil_time = 0.55f;
-	float strike_cool = 0.9f;   // gathered in the S again, before the next strike
+	float draw_time = 0.6f;    // the tell before each strike: long enough to skip back out of reach
+	float strike_time = 0.13f, hold_time = 0.2f, recoil_time = 0.85f;
+	float strike_cool = 1.1f;   // gathered in the S again, before the next strike
 	float cock_time = 0.35f;    // raised at least this long before the first strike
 
 	// --- state read by the rig ---
@@ -90,6 +95,8 @@ public:
 		Vector2 d = w - get_position();
 		return Vector2(d.x * facing, d.y);
 	}
+
+	void reset(); // back to rest (for the bot's trials)
 
 	void _ready() override;
 	void _physics_process(double p_delta) override;

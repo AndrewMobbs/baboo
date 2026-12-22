@@ -25,6 +25,8 @@ public:
 	int get_collected() const { return collected; }
 	int get_total() const { return (int)items.size(); }
 	bool all_collected() const { return !items.empty() && collected >= (int)items.size(); }
+	bool is_taken(int i) const { return items[i].taken; }
+	void debug_reset(); // Testing: put every prize back.
 	// Testing: take every prize except the `keep` nearest the baboon.
 	void debug_take_all_but(int keep);
 

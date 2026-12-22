@@ -11,6 +11,7 @@
 
 #include <godot_cpp/classes/canvas_layer.hpp>
 #include <godot_cpp/classes/color_rect.hpp>
+#include <godot_cpp/classes/display_server.hpp>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_joypad_button.hpp>
@@ -463,6 +464,11 @@ void Game::_ready() {
 			RockPython *c = add_python(p);
 			c->set_target(player);
 			c->log_ai = python_log;
+			for (int i = 0; i < args.size(); i++) {
+				if (args[i].begins_with("--python-tune=")) {
+					PythonBot::tune(c, args[i].substr(14));
+				}
+			}
 		}
 	}
 	if (watch_python && !pythons.empty()) {
@@ -474,6 +480,12 @@ void Game::_ready() {
 	fruit_set->set_z_index(3);
 	add_child(fruit_set);
 	fruit_set->setup(level->get_fruit_spots(), player);
+	if (demo && demo_name == "python-bot" && !pythons.empty()) {
+		python_bot.setup(level, player, fruit_set, pythons);
+		if (DisplayServer::get_singleton()->get_name() == "headless") {
+			set_visible(false); // nothing to see: skip the drawing, most of the time a frame takes
+		}
+	}
 
 	setup_hud();
 	{
@@ -894,7 +906,11 @@ void Game::_process(double p_delta) {
 		step_leopard_demo((float)p_delta);
 	}
 	if (demo && demo_name.begins_with("python") && !pythons.empty()) {
-		step_python_demo((float)p_delta);
+		if (demo_name == "python-bot") {
+			python_bot.step((float)p_delta);
+		} else {
+			step_python_demo((float)p_delta);
+		}
 	}
 	if (demo && (demo_name.begins_with("swim") || demo_name.begins_with("croc"))) {
 		static int last_state = -1;

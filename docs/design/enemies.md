@@ -361,14 +361,39 @@ the lion through `BigCat` / `CatRig`, checked against photos):
   alarm bark, mouth open and brows flashed, again every few seconds.
 - **Raises the S** at about 380 px: the forebody lifted in a striking S, the
   head following the baboon, the tongue flicking often.
-- **Strikes** at a baboon within about 225 px of where the forebody leaves
-  the bough. The tell: the S draws tighter for 0.4 s. Then it is committed,
+- **Strikes** at a baboon within about 240 px of where the forebody leaves
+  the bough. The tell: the S draws tighter for 0.6 s. Then it is committed,
   and lunges, jaws wide, where the baboon will be. The jaws reach about
-  250 px. A bite is 0.3 health, and tears the baboon off the bough (or the
+  245 px. A bite is 0.3 health, and tears the baboon off the bough (or the
   trunk). It can't be scared, and it never leaves its bough.
 - **Baiting:** edge into range, skip back at the tell and the strike falls
-  short. Drawing back and gathering itself takes about 1.5 s more: the window
-  to get past it, or to its fruit, and back.
+  short. Then it draws back (0.85 s), gathers itself (1.1 s) and must give the
+  tell again (0.6 s): about 2.7 s in all from the miss to the next bite, the
+  window to get past it, or to its fruit, and back.
+- **Tuned with a bot** that plays the bait-and-grab with human failings: a
+  reaction time, hesitation before each move, misjudged distances, the odd
+  mistimed jump (`src/python_bot.h`). The aim is that knowing the trick is
+  what matters, not fast hands:
+
+  | Player | Fruit, unhurt |
+  | --- | --- |
+  | average (reacts in 0.3 s, hesitates 0.25 s) | over 90% |
+  | slow (0.4 s, hesitates 0.4 s) | 75-90%, by tree |
+  | skips the bait and rushes up | never |
+  | stops dead at the tell, without backing off | never |
+
+  Before this (a 0.4 s tell, a 2 s window) the average player hardly ever
+  got away unhurt. Rerun it after changing the python, or a tree it lies in:
+  `godot --headless --fixed-fps 60 --path game -- --level=5
+  --demo=python-bot --bot-python=0`. `--python-tune=draw_time:0.5,..` tries
+  other values without a rebuild.
+- **The perch matters as much as the timing.** The way up to it (the fork)
+  needs a stretch out of its reach to back off along: the fork's far end at
+  least 300 px from where the forebody leaves the bough. Its near end must be
+  well inside the reach, under 200 px, or a baboon can stop at the edge and
+  let every strike fall short. The bot prints the
+  distances. Drape it off the bough's outer end: off the trunk end, it covers
+  the whole fork and can't be baited at all.
 
 ## Possible later addition
 

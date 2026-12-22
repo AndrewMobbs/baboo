@@ -164,12 +164,12 @@ def forest_edge():
     m.plat(155, 158, 22)
     m.river(164, 169, croc=166)
     m.put(172, 'F'); m.put(175, 'f')
-    m.put(182, 'S'); m.put(184, 'R', G - 8)          # the first python
+    m.put(184, 'S'); m.put(187, 'R', G - 8)          # the first python: a fork long enough to back off along
     m.put(189, 'd'); m.put(193, 'F'); m.put(197, 'f')
     m.plat(199, 202, 24)
     m.put(206, 'F'); m.put(210, 'd')
     m.put(216, 'F'); m.put(219, 'f')
-    m.put(224, 'S'); m.put(222, 'R', G - 8)          # a second, deeper in
+    m.put(224, 'S'); m.put(220, 'R', G - 8)          # a second, deeper in
     m.put(230, 'F'); m.put(235, 'd'); m.put(240, 'f'); m.put(245, 'F')
     m.vines([129, 144, 158, 177, 196, 213, 233, 243])
     return m
@@ -204,8 +204,7 @@ def kopjes_and_rivers():
     m.put(183, 'r'); m.put(190, 'b'); m.put(196, 'r')
     m.river(201, 204)
     m.put(208, 'f'); m.put(213, 'F'); m.put(216, 'd')
-    m.put(221, 'S')
-    m.g[20][226] = 'R'
+    m.put(218, 'S'); m.put(222, 'R', G - 8)          # all of the fork's near end in the python's reach: back off, or be bitten
     m.put(227, 'f'); m.put(231, 'F')
     m.ground(234, 241, 27)
     m.put(236, 'f', 27); m.put(239, 'd', 27)
