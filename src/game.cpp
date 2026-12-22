@@ -384,6 +384,11 @@ void Game::_ready() {
 			Cheetah *c = add_cheetah(p);
 			c->set_target(player);
 			c->log_ai = cheetah_log;
+			for (const String &a : OS::get_singleton()->get_cmdline_user_args()) {
+				if (a.begins_with("--cheetah-tune=")) {
+					CheetahBot::tune(c, a.substr(15));
+				}
+			}
 		}
 	}
 	if (watch_cheetah && !cheetahs.empty()) {
@@ -482,6 +487,12 @@ void Game::_ready() {
 	fruit_set->set_z_index(3);
 	add_child(fruit_set);
 	fruit_set->setup(level->get_fruit_spots(), player);
+	if (demo && demo_name == "cheetah-bot" && !cheetahs.empty()) {
+		cheetah_bot.setup(player, cheetahs[0]);
+		if (DisplayServer::get_singleton()->get_name() == "headless") {
+			set_visible(false);
+		}
+	}
 	if (demo && demo_name == "python-bot" && !pythons.empty()) {
 		python_bot.setup(level, player, fruit_set, pythons);
 		if (DisplayServer::get_singleton()->get_name() == "headless") {
@@ -699,16 +710,31 @@ void Game::step_cheetah_demo(float dt) {
 		demo_steps.push_back({ demo_t + at, action, true });
 		demo_steps.push_back({ demo_t + at + 0.1f, action, false });
 	};
+	const bool scare = demo_name == "cheetah-scare" || demo_name == "cheetah-return" || demo_name == "cheetah-respawn";
+	if (demo_t > 0.5f && !demo_ck_done && scare && !c->wavering) {
+		in->action_press("move_right"); // straight at it, until it wavers
+		demo_ck_t = 0.0f;
+		return;
+	}
 	if (demo_t > 0.5f && c->ai == Cheetah::AI_IDLE && !demo_ck_done) {
 		in->action_press("move_right"); // walk on until it notices
 		return;
 	}
-	in->action_release("move_right");
-	if (demo_ck_done) {
+	if (demo_ck_done && demo_name == "cheetah-return" && c->gone && demo_t < demo_ck_until) {
+		in->action_press("move_right"); // trot on, off its ground
 		return;
 	}
-	if (demo_name == "cheetah-scare" && c->ai == Cheetah::AI_SET && demo_ck_t >= 0.1f) {
-		tap("display"); // as it gathers itself: it bolts
+	in->action_release("move_right");
+	if (demo_ck_done) {
+		if (demo_name == "cheetah-respawn" && c->gone && demo_ck_t < 60.0f) {
+			tap("respawn", 1.0f); // it comes back when the baboon respawns
+			demo_ck_t = 60.0f; // once
+		}
+		return;
+	}
+	if (scare && c->wavering && demo_ck_t >= 0.2f) {
+		tap("display"); // near enough, and it hasn't sprung yet: it bolts
+		demo_ck_until = demo_t + demo_hold;
 		demo_ck_done = true;
 	} else if (demo_name == "cheetah-early" && c->ai == Cheetah::AI_STALK && demo_ck_t >= 0.6f) {
 		tap("display"); // still only stalking: it pauses, then carries on
@@ -893,7 +919,7 @@ void Game::_process(double p_delta) {
 			player_log_t = 0.0f;
 			Vector2 p = player->get_global_position();
 			UtilityFunctions::print("baboon x ", (int)p.x, " y ", (int)p.y, " col ", (int)(p.x / Level::TILE), " state ", player->move_state,
-					player->is_on_floor() ? " floor" : "", " health ", player->health);
+					player->is_on_floor() ? " floor" : "", " health ", player->health, " energy ", player->energy);
 		}
 	}
 	for (Lion *lion : lions) {
@@ -903,7 +929,11 @@ void Game::_process(double p_delta) {
 		c->look_at = player->get_global_position() + Vector2(0, -60);
 	}
 	if (demo && demo_name.begins_with("cheetah") && !cheetahs.empty()) {
-		step_cheetah_demo((float)p_delta);
+		if (demo_name == "cheetah-bot") {
+			cheetah_bot.step((float)p_delta);
+		} else {
+			step_cheetah_demo((float)p_delta);
+		}
 	}
 	for (Leopard *c : leopards) {
 		c->look_at = player->get_global_position() + Vector2(0, -60);
@@ -951,7 +981,6 @@ void Game::_process(double p_delta) {
 	}
 	if (player->dead) {
 		if (level_done) { // the level is already won: just back to the last ground
-			player->energy = Math::max(player->energy, 0.25f);
 			player->health = Math::max(player->health, 0.25f);
 			player->respawn();
 		} else { // start the level again, fruit and predators and all

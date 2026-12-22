@@ -27,23 +27,34 @@ public:
 		AI_TIRED = 6,    // lies panting after the chase
 		AI_BACK_OFF = 7, // walks away to stalk again from a distance
 		AI_HESITATE = 8, // a display while it was only stalking: it pauses, then carries on
-		AI_FLEE = 9,     // scared off: bolts to the far end of its range and leaves for good
+		AI_FLEE = 9,     // scared off: bolts to the far end of its range and leaves (it may come back: see `gone`)
 		AI_WAIT = 10,    // the baboon left its range: watches the edge, then goes home
 		AI_HOME = 11,    // walking back to its lying-up spot
 	};
 	float notice_range = 1250.0f;
 	float set_range = 850.0f;    // stalking stops and it gathers to sprint from this far
 	float stalk_speed = 80.0f;
-	float set_time = 0.8f;       // the tell: how long it holds the gathered crouch
+	float scare_range = 560.0f;  // a display scares it from this near: the baboon has to walk into the danger
+	float set_time = 1.5f;       // the tell: how long it holds the gathered crouch if the baboon keeps its distance
+	float waver_time = 0.6f;     // once the baboon is in scare range: how long before it springs regardless
+	float reset_time = 0.9f;     // set_time when gathering itself again after a swipe
 	float set_time_fleeing = 0.3f; // shorter when the baboon runs
-	float scare_grace = 0.35f;   // the first moments of the sprint still count as the set
+	float scare_grace = 0.15f;   // the first moments of the sprint still count as the set
+	float hesitate_time = 0.7f;  // the pause when displayed at too early: over before the baboon can move again
 	float sprint_time = 4.0f;    // seconds of full speed in a burst
 	float hit_damage = 0.25f;
 	float reach_height = 150.0f;
 	int ai = AI_IDLE;
-	bool gone = false;           // scared off: no longer in the level
+	bool wavering = false;       // gathered, but the baboon is near enough to scare it (it shows)
+	// Scared off: out of the level, until the baboon respawns, or until it has had
+	// time to trot clear of the plain, and then only out of its sight.
+	bool gone = false;
+	float return_min = 30.0f;    // seconds away, at least ..
+	float return_slack = 1.5f;   // .. and this many times the trot across its range
 	bool showcase = false;       // a scripted loop of its gaits and poses
 	bool log_ai = false;
+
+	void reset(); // back at its spot, on watch (testing)
 
 protected:
 	static void _bind_methods() {}
@@ -56,14 +67,20 @@ private:
 	float ignore_t = 0.0f;
 	float unreach_t = 0.0f;
 	float set_len = 0.8f;
+	float waver_t = 0.0f;        // time the baboon has been in scare range, this set
 	float fade = 1.0f;
 	int flee_dir = 1;
+	Vector2 home_pos;
+	float gone_t = 0.0f;
 	int seen_respawns = 0;
 	float showcase_t = 0.0f;
 
 	void step_hunt(float dt);
 	void step_showcase(float dt);
 	void set_ai(int s);
+	void leave();
+	void come_back(const char *p_why);
+	void step_gone(float dt);
 	bool reachable() const;
 	bool scare_landed(float dist) const; // the baboon's display is at its fiercest now
 };

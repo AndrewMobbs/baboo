@@ -68,6 +68,7 @@ void Baboon::respawn() {
 	sinking = false;
 	sink_t = 0.0f;
 	dead = false;
+	energy = 1.0f;
 	swim_block = 0.0f;
 	respawn_count++;
 }

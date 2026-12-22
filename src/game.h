@@ -3,6 +3,7 @@
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 
+#include "cheetah_bot.h"
 #include "python_bot.h"
 
 #include <vector>
@@ -60,6 +61,7 @@ class RockPython;
 //                              the strike falls short, then go up while it gathers itself
 //                            --demo=python-bot  a bot with human reactions plays the bait-and-grab at a python
 //                              over and over, prints how often it works, and quits (see python_bot.h)
+//                            --demo=cheetah-bot  the same for meeting a cheetah (cheetah_bot.h); --cheetah-tune=..
 //                            --python-tune=<name>:<value>,..  override the pythons' tuning (python_bot.cpp)
 //                            --level=<n>|demo  start on levels/level<n>.txt, or levels/demo.txt (the
 //                              development level with every feature). Default 1, or the demo level
@@ -106,6 +108,7 @@ private:
 	std::vector<Crocodile *> crocs;
 	std::vector<RockPython *> pythons;
 	PythonBot python_bot; // --demo=python-bot
+	CheetahBot cheetah_bot; // --demo=cheetah-bot
 	Ref<ShaderMaterial> sky_mat;
 	// levels
 	static int next_level;   // set when a level ends or restarts; the reloaded scene starts on it (0: from args)
@@ -133,6 +136,7 @@ private:
 	int demo_ck_ai = -1;      // the first cheetah's state last frame
 	float demo_ck_t = 0.0f;   // time in that state
 	bool demo_ck_done = false;
+	float demo_ck_until = 0.0f; // cheetah-return: trot on until then (--hold)
 
 	void step_cheetah_demo(float dt);
 	void step_leopard_demo(float dt);

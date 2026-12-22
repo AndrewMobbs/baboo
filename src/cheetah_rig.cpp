@@ -274,14 +274,14 @@ void CheetahRig::draw_head() {
 	// ear: small and rounded, black-backed with a tawny rim; flat when afraid
 	// or snarling
 	{
-		float ef = ear_flick * std::sin(ear_flick * 18.0f) * 0.35f - yawn * 0.4f - snarl * 0.6f - fear * 0.7f - crouch * 0.2f;
+		float ef = ear_flick * std::sin(ear_flick * 18.0f) * 0.35f - yawn * 0.4f - snarl * 0.6f - fear * 0.7f - startle * 0.4f - crouch * 0.2f;
 		Vector2 ec = P(-8, -19);
 		draw_shape(ellipse(ec, 7.5f, 8.0f, -0.4f + ef, 16), C_EAR_BACK, 1.8f);
 		safe_fill(this, ellipse(ec + rot(P(2.0f, 1.5f), ef), 4.5f, 5.5f, -0.4f + ef, 12), C_EAR_IN);
 	}
 
 	// jaw: hinge behind the mouth corner; opens to hiss, pant or yawn
-	const float jaw = Math::max(Math::max(yawn * 0.9f, snarl * 0.5f), pant * (0.2f + 0.07f * std::sin(t * 20.0f)));
+	const float jaw = Math::max(Math::max(yawn * 0.9f, snarl * (0.5f + 0.35f * startle)), pant * (0.2f + 0.07f * std::sin(t * 20.0f)));
 	const Vector2 hinge = P(6, 7);
 	auto J = [&](float x, float y) { return hinge + rot(P(x, y) - hinge, jaw); };
 	if (jaw > 0.02f) {

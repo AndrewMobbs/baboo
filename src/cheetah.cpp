@@ -2,6 +2,7 @@
 #include "baboon.h"
 #include "cheetah_rig.h"
 #include "level.h"
+#include "rig_util.h"
 
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -31,7 +32,7 @@ CatRig *Cheetah::make_rig() {
 
 void Cheetah::think(float dt) {
 	if (gone) {
-		want_speed = 0.0f;
+		step_gone(dt);
 		return;
 	}
 	if (showcase) {
@@ -51,7 +52,7 @@ bool Cheetah::reachable() const {
 }
 
 bool Cheetah::scare_landed(float dist) const {
-	if (!target || target->display_threat() <= 0.0f || dist > 1000.0f) {
+	if (!target || target->display_threat() <= 0.0f || dist > scare_range) {
 		return false;
 	}
 	// it has to be facing the baboon: a display behind its back does nothing
@@ -68,16 +69,82 @@ void Cheetah::set_ai(int s) {
 	}
 	ai = s;
 	ai_t = 0.0f;
+	waver_t = 0.0f;
+}
+
+void Cheetah::leave() {
+	gone = true;
+	gone_t = 0.0f;
+	kinematic = true; // no physics while it's away
+	want_speed = 0.0f;
+	set_velocity(Vector2());
+	set_visible(false);
+	set_collision_layer(0);
+	set_collision_mask(0);
+	if (log_ai) {
+		UtilityFunctions::print("cheetah gone");
+	}
+}
+
+// Back at its lying-up spot, rested.
+void Cheetah::come_back(const char *p_why) {
+	if (log_ai) {
+		UtilityFunctions::print("cheetah back (", p_why, ") after ", gone_t, "s  x ", home_pos.x, "  baboon ", target->get_position());
+	}
+	gone = false;
+	kinematic = false;
+	fade = 1.0f;
+	stamina = 1.0f;
+	unreach_t = 0.0f;
+	ignore_t = 3.0f;
+	want_speed = 0.0f;
+	set_modulate(Color(1, 1, 1, 1));
+	set_position(home_pos);
+	set_velocity(Vector2());
+	reset_physics_interpolation();
+	set_collision_layer(4); // as in BigCat::_ready
+	set_collision_mask(1);
+	set_visible(true);
+	set_ai(AI_IDLE);
+}
+
+void Cheetah::reset() {
+	if (home_set) {
+		come_back("reset");
+		ignore_t = 0.0f;
+	}
+}
+
+void Cheetah::step_gone(float dt) {
+	want_speed = 0.0f;
+	if (!target) {
+		return;
+	}
+	if (target->respawn_count != seen_respawns) {
+		seen_respawns = target->respawn_count;
+		come_back("respawn");
+		return;
+	}
+	gone_t += dt;
+	const float clear = Math::max(return_min, return_slack * (terr_max - terr_min) / target->trot_speed);
+	// out of sight, and too far off to pounce the moment it's back
+	if (gone_t > clear && std::abs(target->get_position().x - home_pos.x) > notice_range
+			&& !rig::view_rect(this, 200.0f).has_point(home_pos)) {
+		come_back("timeout");
+	}
 }
 
 void Cheetah::step_hunt(float dt) {
 	if (!home_set) {
 		set_home();
+		home_pos = get_position();
 		seen_respawns = target->respawn_count;
 	}
 	if (target->respawn_count != seen_respawns) {
 		seen_respawns = target->respawn_count;
-		if (ai != AI_IDLE && ai != AI_FLEE) {
+		if (ai == AI_FLEE) {
+			come_back("respawn");
+		} else if (ai != AI_IDLE) {
 			set_ai(AI_HOME);
 			ignore_t = 3.0f;
 		}
@@ -104,7 +171,9 @@ void Cheetah::step_hunt(float dt) {
 	crouch = 0.0f;
 	coil = 0.0f;
 	fear = 0.0f;
+	startle = 0.0f;
 	panting = false;
+	wavering = false;
 	want_lie = false;
 	float snarl_tgt = 0.0f;
 	bool limit = true; // keep to its range
@@ -144,6 +213,22 @@ void Cheetah::step_hunt(float dt) {
 			want_speed = dir * 2.0f;
 			crouch = 1.0f;
 			coil = 1.0f;
+			// near enough to scare: its nerve goes. It bluffs as cheetahs do, with
+			// a spit and a stomp: up out of the crouch, hissing, ears flat, dust off
+			// its forepaws. That's the cue to display, so it has to be plain.
+			wavering = reach && dist < scare_range;
+			if (wavering && waver_t <= 0.0f) {
+				stomp();
+			}
+			waver_t += wavering ? dt : 0.0f;
+			if (wavering) {
+				crouch = 0.0f;
+				coil = 0.3f;
+				fear = 0.0f;
+				startle = 1.0f;
+				snarl_tgt = 1.0f;
+				snarl = 1.0f; // all at once
+			}
 			if (target->get_velocity().x * dir > 380.0f) {
 				set_len = Math::min(set_len, set_time_fleeing); // prey that bolts sets it off
 			}
@@ -151,7 +236,7 @@ void Cheetah::step_hunt(float dt) {
 				set_ai(AI_FLEE);
 			} else if (!reach) {
 				set_ai(AI_WAIT);
-			} else if (ai_t >= set_len) {
+			} else if (wavering && set_len > set_time_fleeing ? waver_t >= waver_time : ai_t >= set_len) {
 				set_ai(AI_SPRINT);
 			}
 		} break;
@@ -175,7 +260,7 @@ void Cheetah::step_hunt(float dt) {
 				if (stamina < 0.3f) {
 					set_ai(AI_TIRED);
 				} else if (reach && dist < set_range) {
-					set_len = set_time * 0.75f;
+					set_len = reset_time;
 					set_ai(AI_SET); // gathers itself again (another chance to scare it)
 				} else {
 					set_ai(AI_BACK_OFF);
@@ -204,8 +289,8 @@ void Cheetah::step_hunt(float dt) {
 			// stops short, ears back, then carries on stalking
 			want_speed = dir * 2.0f;
 			crouch = 0.6f;
-			fear = 0.5f * (1.0f - smoothstep(1.0f, 1.6f, ai_t));
-			if (ai_t > 1.6f) {
+			fear = 0.5f * (1.0f - smoothstep(0.6f * hesitate_time, hesitate_time, ai_t));
+			if (ai_t > hesitate_time) {
 				set_ai(reach ? AI_STALK : AI_HOME);
 			}
 		} break;
@@ -230,14 +315,8 @@ void Cheetah::step_hunt(float dt) {
 				fade = Math::max(0.0f, fade - dt / 0.6f);
 				set_modulate(Color(1, 1, 1, fade));
 				if (fade <= 0.0f) {
-					gone = true;
-					set_visible(false);
-					set_collision_layer(0);
-					set_collision_mask(0);
-					set_physics_process(false);
-					if (log_ai) {
-						UtilityFunctions::print("cheetah gone");
-					}
+					leave();
+					return;
 				}
 			}
 		} break;

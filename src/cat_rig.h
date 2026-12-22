@@ -131,6 +131,8 @@ protected:
 	Vector2 eye_look;
 
 	int seen_jumps = 0, seen_lands = 0, seen_yawns = 0;
+	int seen_stomps = 0;
+	float startle = 0.0f;
 	float step_dust_phase = 0.0f;
 
 	Leg legs[4];

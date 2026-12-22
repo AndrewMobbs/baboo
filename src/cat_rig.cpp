@@ -107,6 +107,13 @@ void CatRig::update_pose(float dt) {
 			dust->emit(gp + Vector2(s * 70.0f, -4), Vector2(s * (100.0f + 160.0f * impact), -15.0f - 35.0f * impact), 9.0f + 7.0f * impact, 0.6f);
 		}
 	}
+	if (body->stomp_count != seen_stomps) {
+		seen_stomps = body->stomp_count;
+		for (int i = 0; i < 9; i++) {
+			const float s = i / 8.0f * 2.0f - 1.0f;
+			dust->emit(gp + Vector2(fsign * 60.0f + s * 34.0f, -4), Vector2(s * 190.0f + fsign * 40.0f, -70.0f + 30.0f * std::abs(s)), 13.0f, 0.6f);
+		}
+	}
 	if (body->yawn_count != seen_yawns) {
 		seen_yawns = body->yawn_count;
 		yawn_t = 0.0f;
@@ -128,7 +135,8 @@ void CatRig::update_pose(float dt) {
 	idle_time = idle ? idle_time + dt : 0.0f;
 	const bool lying = body->want_lie && speed < 10.0f && ground;
 	lie = damp(lie, lying ? 1.0f : 0.0f, lying ? 2.0f : 3.5f, dt);
-	crouch = damp(crouch, body->crouch * (1.0f - lie), 4.0f, dt);
+	startle = damp(startle, body->startle, body->startle > startle ? 24.0f : 6.0f, dt);
+	crouch = damp(crouch, body->crouch * (1.0f - lie), 4.0f + 20.0f * body->startle, dt);
 	snarl = damp(snarl, body->snarl, 10.0f, dt);
 	pant = damp(pant, body->panting ? 1.0f : 0.0f, 3.0f, dt);
 	coil = damp(coil, body->coil * (1.0f - lie), 6.0f, dt);
@@ -174,7 +182,8 @@ void CatRig::update_pose(float dt) {
 	sh_y += pant * 2.0f * std::sin(t * 9.0f); // flanks heaving
 	// stalking: belly low, shoulder blades up through the back line
 	hip_y += crouch * 18.0f;
-	sh_y += crouch * 24.0f;
+	sh_y += crouch * 24.0f - startle * 26.0f;
+	hip_y += startle * 8.0f;
 	// coiled: haunches gathered under, a little lower still
 	hip_y += coil * 10.0f;
 	sh_y += coil * 4.0f;
@@ -238,6 +247,7 @@ void CatRig::update_pose(float dt) {
 	off += Vector2(12.0f, 22.0f) * crouch;            // stalking: head low, level, forward
 	off += Vector2(-10.0f, -16.0f) * look_up;         // raised to look up into a tree
 	off += Vector2(4.0f, 6.0f) * coil;                // coiled: head low, eyes on the prey
+	off += Vector2(-22.0f, -16.0f) * startle;         // startled: head thrown back and up
 	off += Vector2(-6.0f, 12.0f) * fear;              // bolting: head down
 	Vector2 head_target = neck_base + rot(off, pitch * 0.4f);
 	if (!head_init) {

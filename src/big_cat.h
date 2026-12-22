@@ -41,6 +41,7 @@ public:
 	float snarl = 0.0f;      // 0..1 mouth open, lips back, ears flat
 	float fear = 0.0f;       // 0..1 ears flat, tail low, head down (bolting)
 	bool panting = false;    // tired after a chase
+	float startle = 0.0f;    // 0..1 forequarters thrown up, back on its haunches (a bluff, eased in fast)
 	bool tail_hang = false;  // lying up in a tree: the tail hangs straight down
 	// In a tree (the leopard): think() places the body itself, no physics. The
 	// rig shows it clinging to a trunk while `climbing` (head up, the trunk face
@@ -48,6 +49,7 @@ public:
 	bool kinematic = false;
 	bool climbing = false;
 	void yawn() { yawn_count++; }
+	void stomp() { stomp_count++; } // forepaws slammed down: dust
 	void leap(float p_vy, float p_vx);
 
 	// --- state read by the rig ---
@@ -55,6 +57,7 @@ public:
 	bool grounded = true;
 	bool skidding = false;
 	int yawn_count = 0;
+	int stomp_count = 0;
 	int jump_count = 0;
 	int land_count = 0;
 	int strike_count = 0;

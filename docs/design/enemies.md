@@ -198,12 +198,12 @@ in the nearest tree):
 ### Cheetah
 
 - Fastest; can't climb. Open savannah only.
-- **Scared off for good if the display is timed right.** This is the most
+- **Scared off if the display is timed right.** This is the most
   realistic part of the design: cheetahs are timid, avoid fights (an injury
   means starvation), and male baboons are known to chase them away.
-- Timing window: cheetahs stalk low, then explode into the sprint. The crouch
-  just before the sprint is the window. Display too early and it isn't
-  committed yet; too late and you're caught.
+- Timing window: cheetahs stalk low, then explode into the sprint. The window
+  is just before the sprint, and only from close up. Display too early or too
+  far off and it isn't impressed; too late and you're caught.
 - Inverts the player's flight instinct (you can't outrun it, so stand
   your ground), which should make it memorable.
 
@@ -233,25 +233,52 @@ the lion through `BigCat` / `CatRig`, checked against photos):
 **Behaviour** (`src/cheetah.cpp`, placed with `C` in the level map):
 
 - Lies on watch in the middle of the plain. Notices the baboon within
-  ~1,100 px, stares (~0.6 s), then stalks low and slow.
-- Within ~500 px it stops and **sets** for 0.8 s: the tell, and the window. If
-  the baboon bolts it launches almost at once (0.3 s).
+  ~1,250 px, stares (~0.6 s), then stalks low and slow.
+- Within ~850 px it stops and **sets**: gathered to sprint, but still too far
+  off to scare. If the baboon keeps its distance it springs after 1.5 s; if the
+  baboon bolts, after 0.3 s. It has to be walked up to.
+- Within 560 px its nerve goes and it **wavers**: it rears up out of the crouch
+  with a hiss and a stomp that kicks up dust (real cheetahs bluff like this).
+  That's the cue. It springs 0.6 s later regardless.
 - Sprints at 1,050 px/s (the baboon gallops at 600) for up to 4 s. A swipe
   that trips the prey does 0.25 with knockback; then it snarls for ~0.9 s and,
   if it still has the legs, sets again: another chance to scare it.
 - **The display**, at its fiercest (0.22-1.0 s into the display) and facing
-  it from within ~900 px:
-  - during the set, or the first 0.35 s of the sprint: it hisses, bolts for
-    the far end of its range (leaping the pit) and is gone for good;
-  - while it's only stalking (too early): it hesitates ~1.6 s, ears back, then
+  it from within 560 px:
+  - during the set, or the first 0.15 s of the sprint: it hisses, bolts for
+    the far end of its range (leaping the pit) and leaves;
+  - while it's only stalking (too early): it hesitates ~0.7 s, ears back, then
     carries on;
-  - later in the sprint (too late): no effect.
-  In practice, press display from just before it sets to about a second
-  into the set.
-- **How it plays** (confirmed in playtesting): the way to beat it is to walk
-  up to it boldly and display as it sets. Hesitate and it gets you: from
-  ~850 px the sprint arrives in under a second, too fast to start a display
-  once it has launched. Boldness wins, as with real baboons.
+  - from further off, or later in the sprint: no effect.
+- **How it plays**: walk straight at it while it gathers itself, and display
+  the moment it rears up. The display takes 0.22 s to reach its fiercest, so
+  there is about half a second to press it. Standing off and displaying
+  doesn't work. Boldness wins, as with real baboons.
+- **Tuned with a bot** (`src/cheetah_bot.h`) that sees the cheetah only after
+  a human reaction time, which varies, with some slow lapses. Share of first
+  meetings on level 3 where it scared the cheetah off unhurt (60 each):
+
+  | How it plays | Mean reaction | Unhurt |
+  |---|---|---|
+  | Trots in, displays on the waver | 0.25 s | 100% |
+  | | 0.30 s | 96% |
+  | | 0.36 s | 95% |
+  | | 0.42 s | 86% |
+  | Same, but gallops in once it sets | 0.30 s | 95% |
+  | Trots in, judges the distance by eye | 0.30 s | 95% |
+  | Stops when it gets up, trots in once it sets | 0.30 s | 96% |
+  | Displays while it's stalking, then again on the waver | 0.30 s | 65% |
+  | Displays as soon as it sets | 0.30 s | 0% |
+  | Stands its ground and displays | 0.30 s | 0% |
+
+  Before this tuning every one of these scared it off unhurt every time.
+  Rerun from `game/` with `godot --headless --fixed-fps 60 -- --level=3
+  --start=130 --no-lions --demo=cheetah-bot --bot-style=bold
+  --bot-react=0.3`. `--cheetah-tune=waver_time:0.5,..` tries other values.
+- **It comes back**, lying up at its usual spot, when the baboon respawns.
+  Otherwise it stays away long enough to trot clear of the plain with time to
+  spare (1.5 times the trot across its range, at least 30 s), and then
+  returns only while its spot is off screen and beyond its notice range.
 - A spent sprint leaves it lying down panting for ~6 s; then it backs off and
   stalks again. Out of reach (outside its range) for half a second, it watches
   the edge, then goes home.
