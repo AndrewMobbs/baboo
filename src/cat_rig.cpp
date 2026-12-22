@@ -14,6 +14,10 @@
 using namespace godot;
 using namespace godot::rig;
 using catrig::profile3;
+using namespace godot::catpose;
+using pose::beat;
+using pose::each_step;
+using pose::twice;
 
 float catrig::profile3(float s, float a, float b, float c, float mid) {
 	if (s < mid) {
@@ -22,17 +26,89 @@ float catrig::profile3(float s, float a, float b, float c, float mid) {
 	return lerpf(b, c, smooth01((s - mid) / (1.0f - mid)));
 }
 
+// How a big cat moves. The numbers are the lion's; other cats change some.
+CatRig::CatRig() : moves({
+	{ Always, Arch, 3 },
+
+	// walk: a slight bounce, shoulders and head carried a little low
+	{ Walk, HipY, 2, each_step() },
+	{ Walk, ShoulderY, 2.5f, each_step() },
+	{ Walk, ShoulderY, 3 },
+	{ Walk, Arch, -2 },
+	{ Walk, HeadY, 14 },
+	{ Walk, HeadAngle, 0.10f },
+	{ Trot, HipY, 5, each_step() },
+	{ Trot, ShoulderY, 5, each_step() },
+
+	// gallop: hinds down near .06, fores near .56; extended flight ~.30,
+	// gathered flight ~.80, with the spine stretching and flexing between them
+	{ Gallop, HipY, 10, beat(0.06f) },
+	{ Gallop, ShoulderY, 12, beat(0.56f) },
+	{ Gallop, HipY, 5, twice(0.06f) },
+	{ Gallop, ShoulderY, 5, twice(0.06f) },
+	{ Gallop, HalfLen, 7, beat(0.30f) }, // gentle: a big stretch reads as rubbery
+	{ Gallop, HalfLen, 2 },
+	{ Gallop, Arch, 7, beat(0.80f) },
+	{ Gallop, HipY, 6 }, // running crouch
+	{ Gallop, ShoulderY, 10 },
+	{ Gallop, HeadX, 14 }, // head stretched forward and down
+	{ Gallop, HeadY, 14 },
+	{ Gallop, HeadAngle, 0.12f },
+
+	{ Lean, ShoulderY, 8 },
+	{ Lean, HeadAngle, 0.06f },
+	{ Skid, HipY, 12 }, // brake: haunches drop, forelegs brace
+	{ Skid, ShoulderY, -4 },
+	{ Squash, HipY, 16 },
+	{ Squash, ShoulderY, 14 },
+	{ Squash, HalfLen, -3 },
+	{ Tilt, Arch, 4 },
+	{ Tilt, HeadAngle, -0.12f },
+	{ Breath, ShoulderY, 1.2f },
+	{ Heave, ShoulderY, 2 }, // flanks heaving
+
+	// stalking: belly low, shoulder blades up through the back line, head low,
+	// level and forward
+	{ Crouch, HipY, 18 },
+	{ Crouch, ShoulderY, 24 },
+	{ Crouch, HeadX, 12 },
+	{ Crouch, HeadY, 22 },
+	{ Crouch, HeadAngle, 0.06f },
+	// coiled: haunches gathered under, a little lower still, eyes on the prey
+	{ Coil, HipY, 10 },
+	{ Coil, ShoulderY, 4 },
+	{ Coil, HalfLen, -10 },
+	{ Coil, HeadX, 4 },
+	{ Coil, HeadY, 6 },
+	// startled: thrown back on its haunches, head back and up
+	{ Startle, HipY, 8 },
+	{ Startle, ShoulderY, -26 },
+	{ Startle, HeadX, -22 },
+	{ Startle, HeadY, -16 },
+	{ Fear, HeadX, -6 }, // bolting: head down
+	{ Fear, HeadY, 12 },
+	{ Fear, HeadAngle, 0.15f },
+
+	{ Lie, Arch, 2 },
+	{ Lie, HeadX, -6 }, // head up
+	{ Lie, HeadY, -20 },
+	{ Lie, HeadAngle, -0.04f },
+	{ Yawn, HeadX, -4 },
+	{ Yawn, HeadY, -6 },
+	{ Yawn, HeadAngle, -0.6f },
+	{ LookUp, HeadX, -10 }, // into a tree
+	{ LookUp, HeadY, -16 },
+}) {}
+
 void CatRig::_ready() {
 	if (Engine::get_singleton()->is_editor_hint()) {
 		return;
 	}
-	// Footfall offsets per gait. Order: near hind, far hind, near fore, far fore.
-	// walk: lateral sequence (LH, LF, RH, RF); trot: diagonal pairs;
-	// gallop: rotary (LH, RH, RF, LF), as cats gallop.
-	legs[0] = { false, true, 0.00f, 0.00f, 0.00f };
-	legs[1] = { false, false, 0.50f, 0.50f, 0.10f };
-	legs[2] = { true, true, 0.25f, 0.50f, 0.62f };
-	legs[3] = { true, false, 0.75f, 1.00f, 0.52f };
+	for (int i = 0; i < 4; i++) { // near hind, far hind, near fore, far fore
+		legs[i].fore = i >= 2;
+		legs[i].near_side = i % 2 == 0;
+		legs[i].foot = i;
+	}
 
 	dust = memnew(DustFx);
 	dust->set_as_top_level(true);
@@ -140,55 +216,46 @@ void CatRig::update_pose(float dt) {
 	const float sq = Math::clamp(squash, -0.6f, 1.0f);
 
 	// --- gait cycle ---
-	stride_cur = lerpf(lerpf(shape.stride_walk, shape.stride_trot, walk_trot), shape.stride_gallop, gallop);
-	duty_cur = lerpf(lerpf(0.68f, 0.45f, walk_trot), 0.28f, gallop);
-	lift_cur = lerpf(lerpf(shape.lift_walk, shape.lift_trot, walk_trot), shape.lift_gallop, gallop);
+	const CatGait &gw = shape.walk, &gt = shape.trot, &gg = shape.gallop;
+	stride_cur = lerpf(lerpf(gw.stride, gt.stride, walk_trot), gg.stride, gallop);
+	duty_cur = lerpf(lerpf(gw.duty, gt.duty, walk_trot), gg.duty, gallop);
+	lift_cur = lerpf(lerpf(gw.lift, gt.lift, walk_trot), gg.lift, gallop);
 	if (ground) {
 		phase = fract(phase + lvel.x * dt / stride_cur);
 	}
-	const float P = phase * TAU;
 	const float wa = amp * (1.0f - walk_trot) * (1.0f - gallop); // walk weight
 	const float tr = amp * walk_trot * (1.0f - gallop);          // trot weight
 	const float ga = amp * gallop;                               // gallop weight
 
-	float hip_y = shape.hip_y, sh_y = shape.sh_y, half_len = shape.half_len;
-	{
-		float bob = std::cos(2.0f * (P - PI * duty_cur));
-		hip_y += (wa * 2.0f + tr * 5.0f) * bob;
-		sh_y += (wa * 2.5f + tr * 5.0f) * bob;
-		sh_y += wa * 3.0f; // walking: shoulders and head carried a little low
-	}
-	// gallop: hinds down near .06, fores near .56; extended flight ~.30,
-	// gathered flight ~.80, with the spine stretching and flexing between them
-	{
-		hip_y += ga * 10.0f * std::cos(P - TAU * 0.06f);
-		sh_y += ga * 12.0f * std::cos(P - TAU * 0.56f);
-		float bounce = std::cos(2.0f * TAU * (phase - 0.06f));
-		hip_y += ga * 5.0f * bounce;
-		sh_y += ga * 5.0f * bounce;
-		half_len += ga * (shape.gallop_stretch * std::cos(P - TAU * 0.30f) + 2.0f); // gentle: a big stretch reads as rubbery
-		hip_y += ga * 6.0f; // running crouch
-		sh_y += ga * 10.0f;
-	}
-	sh_y += lean * 8.0f;
+	// --- the pose: what the table (moves) adds up to ---
 	breathe = std::sin(t * 1.6f) * (1.0f - amp);
-	sh_y += breathe * 1.2f;
-	sh_y += pant * 2.0f * std::sin(t * 9.0f); // flanks heaving
-	// stalking: belly low, shoulder blades up through the back line
-	hip_y += crouch * 18.0f;
-	sh_y += crouch * 24.0f - startle * 26.0f;
-	hip_y += startle * 8.0f;
-	// coiled: haunches gathered under, a little lower still
-	hip_y += coil * 10.0f;
-	sh_y += coil * 4.0f;
-	half_len -= coil * 10.0f;
-	hip_y += sq * 16.0f;
-	sh_y += sq * 14.0f;
-	half_len -= sq * 3.0f;
-	hip_y += skid * 12.0f; // brake: haunches drop, forelegs brace
-	sh_y -= skid * 4.0f;
+	float when[WHEN_COUNT];
+	when[Always] = 1.0f;
+	when[Walk] = wa;
+	when[Trot] = tr;
+	when[Gallop] = ga;
+	when[Lean] = lean;
+	when[Skid] = skid;
+	when[Squash] = sq;
+	when[Tilt] = air * vy_n;
+	when[Breath] = breathe;
+	when[Heave] = pant * std::sin(t * 9.0f);
+	when[Crouch] = crouch;
+	when[Coil] = coil;
+	when[Startle] = startle;
+	when[Fear] = fear;
+	when[Lie] = lie;
+	when[Yawn] = yawn;
+	when[LookUp] = look_up;
+	float part[PART_COUNT] = {};
+	part[HipY] = shape.hip_y;
+	part[ShoulderY] = shape.sh_y;
+	part[HalfLen] = shape.half_len;
+	part[HeadX] = shape.head_off.x;
+	part[HeadY] = shape.head_off.y;
+	moves.apply(when, phase, duty_cur, part);
 
-	Vector2 g_hip(-half_len, hip_y), g_sh(half_len, sh_y);
+	Vector2 g_hip(-part[HalfLen], part[HipY]), g_sh(part[HalfLen], part[ShoulderY]);
 	// leap: body stretched, pitched with vertical velocity
 	Vector2 a_c(0.0f, shape.leap_y);
 	float a_pitch = vy_n * 0.25f;
@@ -202,8 +269,7 @@ void CatRig::update_pose(float dt) {
 	Vector2 sp = shoulder - hip;
 	pitch = std::atan2(sp.y, sp.x);
 	Vector2 n = Vector2(sp.y, -sp.x).normalized();
-	float arch = 3.0f + ga * shape.gallop_arch * std::cos(P - TAU * 0.80f) - wa * 2.0f + air * vy_n * 4.0f + lie * 2.0f;
-	spine_ctrl = (hip + shoulder) * 0.5f + n * arch;
+	spine_ctrl = (hip + shoulder) * 0.5f + n * part[Arch];
 	tail_base = hip + rot(shape.tail_off, pitch);
 
 	for (Leg &leg : legs) {
@@ -233,17 +299,7 @@ void CatRig::update_pose(float dt) {
 
 	// --- head ---
 	Vector2 neck_base = shoulder + rot(shape.neck_off, pitch);
-	Vector2 off = shape.head_off;
-	off += Vector2(0.0f, 14.0f) * wa;                 // walking: head low, level with the back
-	off += Vector2(14.0f, 14.0f) * ga;                // galloping: head stretched forward and down
-	off += Vector2(-6.0f, -20.0f) * lie;              // lying: head up
-	off += Vector2(-4.0f, -6.0f) * yawn;
-	off += Vector2(12.0f, 22.0f) * crouch;            // stalking: head low, level, forward
-	off += Vector2(-10.0f, -16.0f) * look_up;         // raised to look up into a tree
-	off += Vector2(4.0f, 6.0f) * coil;                // coiled: head low, eyes on the prey
-	off += Vector2(-22.0f, -16.0f) * startle;         // startled: head thrown back and up
-	off += Vector2(-6.0f, 12.0f) * fear;              // bolting: head down
-	Vector2 head_target = neck_base + rot(off, pitch * 0.4f);
+	Vector2 head_target = neck_base + rot(Vector2(part[HeadX], part[HeadY]), pitch * 0.4f);
 	if (!head_init) {
 		head_pos = head_target;
 		head_init = true;
@@ -269,7 +325,7 @@ void CatRig::update_pose(float dt) {
 	look_up = clamp01((-look - 0.3f) / 0.45f);
 	eye_look = lerpv(eye_look, eye_tgt, 1.0f - std::exp(-6.0f * dt));
 
-	float head_target_ang = pitch * 0.3f + ga * 0.12f + wa * 0.10f + look - yawn * 0.6f - lie * 0.04f + lean * 0.06f - air * vy_n * 0.12f + crouch * 0.06f + fear * 0.15f;
+	const float head_target_ang = pitch * 0.3f + look + part[HeadAngle];
 	spring(head_ang, head_ang_v, head_target_ang, 2.6f, 0.6f, dt);
 
 	// mane trails the head and streams back at speed
@@ -303,7 +359,7 @@ void CatRig::solve_leg(Leg &leg) {
 	const float d = duty_cur;
 	const float reach = stride_cur * d * amp;
 	const float lift = lift_cur * amp;
-	const float off = lerpf(lerpf(leg.off_walk, leg.off_trot, walk_trot), leg.off_gallop, gallop);
+	const float off = lerpf(lerpf(shape.walk.foot[leg.foot], shape.trot.foot[leg.foot], walk_trot), shape.gallop.foot[leg.foot], gallop);
 	const float q = fract(phase + off);
 	const float depth = leg.near_side ? 0.0f : 5.0f;
 

@@ -41,14 +41,14 @@ CheetahRig::CheetahRig() {
 	s.sh_y = -126.0f;
 	s.half_len = 76.0f;
 	// the famous flexible spine: more flex than the lion, still little stretch
-	s.gallop_stretch = 9.0f;
-	s.gallop_arch = 15.0f;
-	s.stride_walk = 150.0f;
-	s.stride_trot = 250.0f;
-	s.stride_gallop = 470.0f;
-	s.lift_walk = 16.0f;
-	s.lift_trot = 26.0f;
-	s.lift_gallop = 52.0f;
+	moves.set({ catpose::Gallop, catpose::HalfLen, 9.0f, pose::beat(0.30f) });
+	moves.set({ catpose::Gallop, catpose::Arch, 15.0f, pose::beat(0.80f) });
+	s.walk.stride = 150.0f;
+	s.trot.stride = 250.0f;
+	s.gallop.stride = 470.0f;
+	s.walk.lift = 16.0f;
+	s.trot.lift = 26.0f;
+	s.gallop.lift = 52.0f;
 	s.leg_k = 1.15f;
 	s.fore_neutral = 74.0f;
 	s.hind_neutral = -60.0f;

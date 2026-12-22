@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pose_table.h"
 #include "rig_util.h"
 
 #include <godot_cpp/classes/image_texture.hpp>
@@ -13,17 +14,56 @@ namespace godot {
 class BigCat;
 class DustFx;
 
+// A gait: how far a stride goes, how much of it each foot is on the ground, how
+// high feet lift, and when each comes down (0..1 through the stride: near hind,
+// far hind, near fore, far fore).
+struct CatGait {
+	float stride, duty, lift;
+	float foot[4];
+};
+
+// What the pose table (pose_table.h) is written in.
+namespace catpose {
+enum When {
+	Always,
+	Walk, Trot, Gallop, // weighted by speed; all 0 standing still
+	Lean,     // -1..1 speeding up or slowing down
+	Skid,
+	Squash,   // landing (+) and taking off (-)
+	Tilt,     // in the air: -1 rising .. 1 falling
+	Breath,   // -1..1 in and out, at rest
+	Heave,    // -1..1 the same, panting
+	Crouch,   // stalking
+	Coil,     // gathered to spring
+	Startle,
+	Fear,
+	Lie,
+	Yawn,
+	LookUp,
+	WHEN_COUNT
+};
+enum Part {
+	HipY, ShoulderY, // down
+	HalfLen,         // half the length from hips to shoulders
+	Arch,            // of the back, up
+	HeadX, HeadY,    // forward, down, from the shoulders
+	HeadAngle,       // nose down (radians)
+	PART_COUNT
+};
+} // namespace catpose
+
 // Body proportions, in rig units (the lion's: ~120 px per metre). A species
 // sets these (and `scale`) in its constructor; the defaults are the lion.
 struct CatShape {
 	float scale = 1.0f; // rig units -> world px
 	// standing spine: hip and shoulder heights, half the hip-shoulder distance
 	float hip_y = -112.0f, sh_y = -116.0f, half_len = 88.0f;
-	// gallop: spine stretch and flex (arch) amplitudes
-	float gallop_stretch = 7.0f, gallop_arch = 7.0f;
-	// stride length / foot lift for walk, trot, gallop
-	float stride_walk = 150.0f, stride_trot = 250.0f, stride_gallop = 380.0f;
-	float lift_walk = 16.0f, lift_trot = 26.0f, lift_gallop = 44.0f;
+	// walk: lateral sequence (LH, LF, RH, RF); trot: diagonal pairs; gallop:
+	// rotary (LH, RH, RF, LF), as cats gallop. In the walk and trot the near and
+	// far feet have to be half a stride apart (update_turn swaps them).
+	CatGait walk = { 150.0f, 0.68f, 16.0f, { 0.0f, 0.5f, 0.25f, 0.75f } };
+	CatGait trot = { 250.0f, 0.45f, 26.0f, { 0.0f, 0.5f, 0.5f, 1.0f } };
+	CatGait gallop = { 380.0f, 0.28f, 44.0f, { 0.0f, 0.1f, 0.62f, 0.52f } };
 	// legs: lengths (and the offsets that scale with them) multiplied by leg_k
 	float leg_k = 1.0f;
 	float fore_neutral = 82.0f, hind_neutral = -66.0f;
@@ -66,6 +106,7 @@ class CatRig : public Node2D {
 	GDCLASS(CatRig, Node2D)
 
 public:
+	CatRig();
 	void set_body(BigCat *p_body) { body = p_body; }
 	void _ready() override;
 	void _process(double p_delta) override;
@@ -77,7 +118,7 @@ protected:
 	struct Leg {
 		bool fore = false;
 		bool near_side = true;
-		float off_walk = 0.0f, off_trot = 0.0f, off_gallop = 0.0f;
+		int foot = 0; // in CatGait::foot
 		// solved each frame
 		Vector2 root, joint, ankle, contact, tip;
 		float stance = 0.0f; // 1 at mid-stance (weight on it) .. 0 in swing
@@ -85,6 +126,7 @@ protected:
 
 	CatShape shape;
 	CatLook look_c;
+	pose::Table moves; // how the body moves in each gait and pose; a cat can change rows
 
 	BigCat *body = nullptr;
 	DustFx *dust = nullptr;
