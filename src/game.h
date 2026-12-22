@@ -124,6 +124,7 @@ private:
 	float demo_jump_at = 0.8f; // --jump-at, for the bough demo
 	std::vector<float> demo_jumps; // --jump-at=<t>,<t>.. for the cross demo
 	float demo_hold = 5.0f;        // --hold, for the cross demo
+	bool demo_gallop = false;      // --gallop, for the cross demo
 	bool player_log = false; // --player-log: print the baboon's position four times a second
 	float player_log_t = 0.0f;
 	size_t demo_i = 0;

@@ -11,6 +11,7 @@ The checks mirror the C++ (keep them in step if the game's tuning changes):
 - the start stands on solid ground with room above it;
 - every marker sits where the game expects it (cats on ground, crocodiles over
   water, leopards and pythons near a climbable tree);
+- a crocodile's river is wide enough for it;
 - each gap is classed by what crosses it: a trotting jump, a galloping jump,
   or neither (boughs, swimming or a puzzle);
 - each big cat's home range is worked out as BigCat::set_home does, so you can
@@ -51,6 +52,7 @@ GALLOP_JUMP = jump_length(GALLOP, GALLOP_JUMP_H, GALLOP_AIR_MULT)  # ~506 px
 PAW_SLACK = 50.0
 MAX_TROT_GAP = int((TROT_JUMP + PAW_SLACK) // TILE)      # tiles
 MAX_GALLOP_GAP = int((GALLOP_JUMP + PAW_SLACK) // TILE)  # tiles
+MIN_CROC_RIVER = 6  # tiles: the head alone is 3 long, and looks crammed into less
 
 LEGEND = """; legend: # ground  g granite (kopje rock)  = one-way platform  P player start  L lion (hunts its stretch of ground)  C cheetah  E leopard (lies up in the nearest tree)  ~ water (river in a pit)  N crocodile (in the river below)  R rock python (lies up on the nearest bough, draped off its end nearer the marker)
 ;   T acacia  O baobab  K kopje  M termite mound  b bush  r rock
@@ -202,6 +204,8 @@ class Map:
             n = b - a + 1
             wet = any(self.water(x) for x in range(a, b + 1))
             crocs = [c for c, _, _ in self.find('N') if a <= c <= b]
+            if crocs and n < MIN_CROC_RIVER:
+                errs.append("croc river cols %d..%d is only %d wide (at least %d)" % (a, b, n, MIN_CROC_RIVER))
             logs = [r for r in range(self.h) if all(self.g[r][x] == '=' for x in range(a + 1, b))]
             how = ("a log across it (row %d)" % logs[0] if logs and n > MAX_GALLOP_GAP else "trotting jump" if n <= MAX_TROT_GAP else "galloping jump" if n <= MAX_GALLOP_GAP
                    else "too wide to jump: boughs, swim or a puzzle")

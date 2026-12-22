@@ -110,32 +110,32 @@ def long_grass():
 
 @level(4)
 def crocodile_river():
-    # Crocodiles: a croc-free river to remind, then a narrow croc river (jump,
-    # don't stand on the edge), a lion's meadow with a wide croc river behind it,
+    # Crocodiles: a croc-free river to remind, then a croc river to gallop
+    # over (don't stand on the edge), a lion's meadow with a wide croc river behind it,
     # an island with a tamarind between two croc channels, and a fallen log
     # over a croc river too wide to jump. A second lion guards the far bank.
-    m = Map(172, title="Crocodile river", comment="crocodiles")
+    m = Map(180, title="Crocodile river", comment="crocodiles")
     m.put(4, 'P')
     m.put(9, 'b'); m.put(14, 'Y'); m.put(18, 'r')
     m.river(22, 25)
     m.put(30, 'A'); m.put(36, 'T'); m.put(41, 'M')
-    m.river(46, 49, croc=47)                         # the first croc: a jump you know
+    m.river(46, 51, croc=48)                         # the first croc: 6 wide, gallop it
     m.put(54, 'b'); m.put(60, 'Y'); m.put(66, 'r')
     m.put(74, 'L')
     m.put(81, 'J'); m.put(87, 'M')
-    m.river(92, 97, croc=95)                         # 6 wide: gallop it
+    m.river(92, 97, croc=95)                         # again, with the lion behind you
     m.put(100, 'b')
-    m.river(104, 107, croc=105)
-    m.put(110, 'A')                                  # the island
-    m.note(108, "island: a tamarind between two croc channels")
-    m.river(112, 115, croc=113)
-    m.put(118, 'r'); m.put(121, 'T')
-    m.river(124, 133, croc=133)                      # 10 wide: too far to jump ..
-    m.plat(125, 132, G)                              # .. but a fallen log lies across it, at bank height
-    m.note(124, "the log: the croc gets under anyone who dawdles on it and bursts up")
-    m.put(138, 'Y'); m.put(144, 'b')
-    m.put(152, 'L')
-    m.put(158, 'J'); m.put(164, 'M')
+    m.river(104, 109, croc=106)
+    m.put(113, 'A')                                  # the island: room for a run-up
+    m.note(110, "island: a tamarind between two croc channels")
+    m.river(118, 123, croc=120)
+    m.put(126, 'r'); m.put(129, 'T')
+    m.river(132, 141, croc=141)                      # 10 wide: too far to jump ..
+    m.plat(133, 140, G)                              # .. but a fallen log lies across it, at bank height
+    m.note(132, "the log: the croc gets under anyone who dawdles on it and bursts up")
+    m.put(146, 'Y'); m.put(152, 'b')
+    m.put(160, 'L')
+    m.put(166, 'J'); m.put(172, 'M')
     return m
 
 
@@ -153,7 +153,7 @@ def forest_edge():
     m.put(60, 'J'); m.put(66, 'M')
     m.kopje(71, 80, G - 3)                           # a kopje the lion can't climb ..
     m.put(73, 'K'); m.put(78, 'r')
-    m.river(81, 84, croc=82)                         # .. and a croc river below its far side
+    m.river(81, 86, croc=83)                         # .. and a croc river below its far side
     m.put(90, 'b'); m.put(94, 'Y'); m.put(102, 'O'); m.put(110, 'T'); m.put(118, 'r')
     # the forest
     m.put(127, 'f'); m.put(131, 'F'); m.put(134, 'd')

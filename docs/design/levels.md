@@ -101,12 +101,13 @@ earth, and it isn't a heap of separate round stones either.
    fruit before the plain. The plain is 80 tiles of grass with nothing to
    climb and no pit. Its cheetah lies near the far end, between you and the
    last fig. You can't outrun it, so walk at it and display.
-4. **Crocodile river** (172). A croc-free river first, as a reminder. The
-   first crocodile is in a 4-tile river, a jump you already know: the lesson
-   is not to stand at the edge.
-   - A lion's meadow ends at a 6-tile croc river, a gallop with the lion behind you.
-   - **The island:** a tamarind on a 4-tile island between two croc channels.
-     Gather its fruit, then jump on.
+4. **Crocodile river** (180). A croc-free river first, as a reminder. The
+   first crocodile is in a 6-tile river, a gallop you already know: the lesson
+   is not to stand at the edge. Every croc river is at least 6 tiles wide:
+   the head is 3 tiles long, and looks crammed into anything less.
+   - A lion's meadow ends at another, a gallop with the lion behind you.
+   - **The island:** a tamarind on an 8-tile island between two 6-tile croc
+     channels. Gather its fruit, then take a run-up and gallop off.
    - **The log:** a fallen log lies across a 10-tile croc river, too wide to
      jump. The crocodile gets under anyone who dawdles on it and bursts up
      (a new crocodile behaviour), so cross it briskly.
@@ -196,8 +197,8 @@ family of crossings, and both fit the forest levels where puzzles are thin.
   - `--dump-trees` lists the boughs.
   - `--level=<n>` with `--start=<column>` puts you anywhere.
   - `--demo=cross --hold=<s> --jump-at=<s>,<s>..` with `--player-log`
-    scripts a crossing to test it. For example, `--level=4 --start=100
-    --no-lions --demo=cross --jump-at=1.05,2.9 --hold=3.9` crosses the island.
+    scripts a crossing to test it. For example, `--level=4 --start=98
+    --no-lions --demo=cross --gallop --jump-at=1.0,2.35 --hold=3.4` crosses the island.
 
 Tree shapes are seeded by their map cell. Moving a fruit tree changes its
 boughs, so re-check any crossing or python perch that depends on them.

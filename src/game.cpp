@@ -301,6 +301,8 @@ void Game::_ready() {
 			for (const String &s : ts) {
 				demo_jumps.push_back(s.to_float());
 			}
+		} else if (a == "--gallop") {
+			demo_gallop = true;
 		} else if (a.begins_with("--hold=")) {
 			demo_hold = a.substr(7).to_float();
 		}
@@ -609,8 +611,12 @@ void Game::_ready() {
 			{ demo_jump_at + 1.5f, "move_right", false },
 		};
 	} else if (demo && demo_name == "cross") {
-		// level testing: trot right for --hold seconds, jumping at each --jump-at time
+		// level testing: trot (or --gallop) right for --hold seconds, jumping at each --jump-at time
 		demo_steps = { { 0.3f, "move_right", true }, { demo_hold, "move_right", false } };
+		if (demo_gallop) {
+			demo_steps.push_back({ 0.3f, "run", true });
+			demo_steps.push_back({ demo_hold, "run", false });
+		}
 		for (float t : demo_jumps) {
 			demo_steps.push_back({ t, "jump", true });
 			demo_steps.push_back({ t + 0.3f, "jump", false });
