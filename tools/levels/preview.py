@@ -84,7 +84,9 @@ def render(level, out):
         for r in range(TOP_ROW, m.h):
             ch = m.g[r][c]
             box = [c * PX, Y(r), c * PX + PX - 1, Y(r) + PX - 1]
-            if ch == '#':
+            if ch == 'g':
+                d.rectangle(box, fill=(168, 154, 136), outline=(110, 98, 86))
+            elif ch == '#':
                 d.rectangle(box, fill=COL['grass'] if r == m.surface(c) else COL['ground'])
             elif ch == '~':
                 d.rectangle(box, fill=COL['water'])

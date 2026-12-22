@@ -39,6 +39,37 @@ every feature in one map, and the showcase and scripted-demo arguments use it.
   so the counts climb with the level: 31, 52, 60, 67, 83, 76. Level 6 has
   fewer trees but harder ground.
 
+## Kopjes (granite)
+
+A kopje is a granite outcrop: a mass of bedrock split along its joints, whose
+blocks have weathered round, with plants in the cracks. It isn't a block of
+earth, and it isn't a heap of separate round stones either.
+- In a map, a kopje's cells are `g`: solid like `#` soil. In a level recipe,
+  use `m.kopje(c0, c1, top)`.
+- They're drawn, not tiled (`src/rock_art.*`), to hide the grid:
+  - The rock is made the way photographs of kopjes in the Serengeti and
+    Matobo show it. The mass is split along near-level beds and steep cross
+    joints, the blocks' corners are rounded (broadly at the crown, less at the
+    foot), and one smooth warp bends the whole outcrop. So neighbours fit, and
+    every boulder rests on the ones below. Overlapping whole ellipses never
+    look supported, however they're shaded.
+  - Boulders are few and big, and many run the full height. Many blocks of
+    one size, or beds that line up, look like a dry-stone wall.
+  - Shade follows contact: only crowns open to the sky are lit, and a boulder
+    shadows the top of the one it rests on. Rain streaks run down the faces.
+  - The solid cells are the front rock. Its crowns sit on the surfaces you
+    can stand on, so where you can stand still reads.
+  - Behind it is a darker mound, domed over the outcrop. It falls away no
+    steeper than ~56° from every surface you can stand on, so the corners of
+    steps fill and the sides become sloping flanks. A flank stops at a river
+    bank.
+  - A `K` on granite is a tor: a stack of two or three storeys behind the mound.
+  - Plants grow where they do on real kopjes: grass around the foot, a
+    thicket and sometimes a candelabra euphorbia at each end, a bush or aloe
+    in each step's corner, and tufts and aloes in the cracks.
+- The collision is still the cells. A flank is scenery the baboon walks in
+  front of; the climbable face is at the edge of the top.
+
 ## The six levels
 
 | # | Title | New | Also | Fruit trees |

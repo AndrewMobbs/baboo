@@ -22,6 +22,7 @@ import os
 import sys
 
 TILE = 64
+GROUND = '#g'  # solid: soil, granite
 G = 29  # default ground row: rows G.. are solid, things stand on row G-1
 
 # --- the baboon's reach (src/baboon.h) ---
@@ -51,7 +52,7 @@ PAW_SLACK = 50.0
 MAX_TROT_GAP = int((TROT_JUMP + PAW_SLACK) // TILE)      # tiles
 MAX_GALLOP_GAP = int((GALLOP_JUMP + PAW_SLACK) // TILE)  # tiles
 
-LEGEND = """; legend: # ground  = one-way platform  P player start  L lion (hunts its stretch of ground)  C cheetah  E leopard (lies up in the nearest tree)  ~ water (river in a pit)  N crocodile (in the river below)  R rock python (lies up on the nearest bough, draped off its end nearer the marker)
+LEGEND = """; legend: # ground  g granite (kopje rock)  = one-way platform  P player start  L lion (hunts its stretch of ground)  C cheetah  E leopard (lies up in the nearest tree)  ~ water (river in a pit)  N crocodile (in the river below)  R rock python (lies up on the nearest bough, draped off its end nearer the marker)
 ;   T acacia  O baobab  K kopje  M termite mound  b bush  r rock
 ;   F forest tree  f fern  d forest bush  v hanging vine (from cell top)
 ;   fruit trees (climbable): Y sycamore fig  J jackalberry  S Ficus sur  A tamarind
@@ -78,10 +79,19 @@ class Map:
         """Solid ground from row `top` down, columns c0..c1 (replaces what was there)."""
         for c in range(c0, c1 + 1):
             for y in range(self.h):
-                if self.g[y][c] in '#~':
+                if self.g[y][c] in '#g~':
                     self.g[y][c] = '.'
             for y in range(top, self.h):
                 self.g[y][c] = '#'
+
+    def kopje(self, c0, c1, top):
+        """A granite outcrop, columns c0..c1, rising from the ground to row
+        `top`: drawn as rounded boulders, solid like soil (its rows above the
+        ground line are 'g'; the soil goes on underneath)."""
+        self.ground(c0, c1)
+        for c in range(c0, c1 + 1):
+            for y in range(top, G):
+                self.g[y][c] = 'g'
 
     def river(self, c0, c1, croc=None):
         """An open pit, three rows deep, with water in its bottom two rows (and a
@@ -116,13 +126,13 @@ class Map:
         if c < 0 or c >= self.w:
             return r >= 0
         if r >= self.h:
-            return self.g[self.h - 1][c] == '#'
-        return r >= 0 and self.g[r][c] == '#'
+            return self.g[self.h - 1][c] in GROUND
+        return r >= 0 and self.g[r][c] in GROUND
 
     def surface(self, c):
         """Row of the topmost solid cell in column c (self.h if none: a pit)."""
         for r in range(self.h):
-            if self.g[r][c] == '#':
+            if self.g[r][c] in GROUND:
                 return r
         return self.h
 

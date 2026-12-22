@@ -17,7 +17,7 @@ Controls: ←/→ or A/D trot · double-tap and hold a direction to gallop · Sp
 
 | Path | What |
 | --- | --- |
-| `src/` | C++ game code: `baboon` (physics/input), `baboon_rig` (procedural animation + drawing), `big_cat` / `cat_rig` (shared big-cat body and procedural drawing), `lion` / `lion_rig`, `cheetah` / `cheetah_rig`, `leopard` / `leopard_rig`, `crocodile` / `croc_rig`, `rock_python` / `python_rig` (enemies), `rig_util` (shared rig maths and drawing), `level` (map loader, terrain, parallax), `water` (river drawing: surface, ripples, splashes), `follow_camera`, `game` (root) |
+| `src/` | C++ game code: `baboon` (physics/input), `baboon_rig` (procedural animation + drawing), `big_cat` / `cat_rig` (shared big-cat body and procedural drawing), `lion` / `lion_rig`, `cheetah` / `cheetah_rig`, `leopard` / `leopard_rig`, `crocodile` / `croc_rig`, `rock_python` / `python_rig` (enemies), `rig_util` (shared rig maths and drawing), `level` (map loader, terrain, parallax), `rock_art` (kopjes: jointed granite boulders), `water` (river drawing: surface, ripples, splashes), `follow_camera`, `game` (root) |
 | `game/` | Godot project. `levels/*.txt` are ASCII maps (legend at the top of each file) |
 | `tools/gen_tiles.py` | Generates the terrain atlas `game/assets/tiles/terrain.png` |
 | `tools/gen_svg.py` | Generates all scenery/prop SVGs in `game/assets/{props,bg}` |

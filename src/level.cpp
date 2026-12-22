@@ -1,4 +1,5 @@
 #include "level.h"
+#include "rock_art.h"
 #include "water.h"
 
 #include <godot_cpp/classes/canvas_item_material.hpp>
@@ -58,9 +59,9 @@ bool Level::solid(int x, int y) const {
 		x = width - 1;
 	}
 	if (y >= height) {
-		return at(x, height - 1) == '#';
+		return is_ground(at(x, height - 1));
 	}
-	return at(x, y) == '#';
+	return is_ground(at(x, y));
 }
 
 bool Level::is_solid_cell(int x, int y) const {
@@ -210,6 +211,7 @@ bool Level::load(const String &p_path) {
 	build_props();
 	build_trees();
 	build_tiles();
+	build_rocks();
 	build_collision();
 	build_water();
 	return true;
@@ -255,6 +257,50 @@ Parallax2D *Level::make_layer(float p_scroll, int p_z) {
 }
 
 // ------------------------------------------------------------------ terrain
+
+// Granite ('g'): no tiles; drawn whole, outcrop by outcrop, as boulders.
+void Level::build_rocks() {
+	RockArt *art = memnew(RockArt);
+	art->set_name("Granite");
+	add_child(art);
+	art->build(rows, TILE, forest_col, 4242);
+	// the plants growing on them, in front of the rock (behind the animals)
+	auto pick = [&](std::initializer_list<const char *> names) {
+		int i = rng->randi_range(0, (int)names.size() - 1);
+		return String(*(names.begin() + i));
+	};
+	Node2D *plants = memnew(Node2D);
+	plants->set_name("GranitePlants");
+	add_child(plants);
+	for (const RockArt::Plant &p : art->get_plants()) {
+		const bool forest = is_forest_col(cell_of(p.base.x));
+		switch (p.kind) {
+			case RockArt::PLANT_GRASS:
+				if (forest) {
+					sprite(plants, pick({ "props/fern_1.svg", "props/fern_2.svg" }), p.base, p.scale * 0.8f, p.flip);
+				} else {
+					sprite(plants, pick({ "props/grass_1.svg", "props/grass_2.svg", "props/grass_3.svg" }), p.base, p.scale, p.flip);
+				}
+				break;
+			case RockArt::PLANT_BUSH:
+				sprite(plants, forest ? String("props/bush_for_1.svg") : pick({ "props/bush_sav_1.svg", "props/bush_sav_2.svg" }), p.base, p.scale, p.flip);
+				break;
+			case RockArt::PLANT_ALOE:
+				sprite(plants, forest ? String("props/fern_1.svg") : String("props/aloe_1.svg"), p.base, p.scale, p.flip);
+				break;
+			case RockArt::PLANT_ALOE_SMALL:
+				sprite(plants, forest ? String("props/fern_2.svg") : String("props/aloe_2.svg"), p.base, p.scale, p.flip);
+				break;
+			case RockArt::PLANT_EUPHORBIA:
+				if (!forest) {
+					sprite(plants, "props/euphorbia_1.svg", p.base, p.scale, p.flip);
+				}
+				break;
+			default:
+				break;
+		}
+	}
+}
 
 void Level::build_tiles() {
 	Ref<TileSet> ts;
@@ -306,18 +352,18 @@ void Level::build_collision() {
 	add_child(bodyb);
 	for (int y = 0; y < height; y++) {
 		for (int x = 0; x < width; x++) {
-			if (used[y][x] || at(x, y) != '#') {
+			if (used[y][x] || !is_ground(at(x, y))) {
 				continue;
 			}
 			int w = 0;
-			while (x + w < width && at(x + w, y) == '#' && !used[y][x + w]) {
+			while (x + w < width && is_ground(at(x + w, y)) && !used[y][x + w]) {
 				w++;
 			}
 			int h = 1;
 			bool grow = true;
 			while (grow && y + h < height) {
 				for (int i = 0; i < w; i++) {
-					if (at(x + i, y + h) != '#' || used[y + h][x + i]) {
+					if (!is_ground(at(x + i, y + h)) || used[y + h][x + i]) {
 						grow = false;
 						break;
 					}
@@ -393,7 +439,11 @@ void Level::build_props() {
 			switch (c) {
 				case 'T': sprite(back, pick({ "props/acacia_1.svg", "props/acacia_2.svg", "props/acacia_3.svg" }), base + Vector2(0, 10), rng->randf_range(0.9f, 1.1f), flip); break;
 				case 'O': sprite(back, "props/baobab.svg", base + Vector2(0, 12), 1.0f, flip); break;
-				case 'K': sprite(back, pick({ "props/kopje_1.svg", "props/kopje_2.svg" }), base + Vector2(0, 16), 1.0f, flip); break;
+				case 'K':
+					if (at(x, y + 1) != 'g') { // on granite it's a tor, drawn with the rock
+						sprite(back, pick({ "props/kopje_1.svg", "props/kopje_2.svg" }), base + Vector2(0, 16), 1.0f, flip);
+					}
+					break;
 				case 'M': sprite(back, "props/termite_mound.svg", base + Vector2(0, 10), 1.0f, flip); break;
 				case 'b': sprite(back, pick({ "props/bush_sav_1.svg", "props/bush_sav_2.svg" }), base + Vector2(0, 8), rng->randf_range(0.85f, 1.1f), flip); break;
 				case 'r': sprite(front, pick({ "props/rock_1.svg", "props/rock_2.svg" }), base + Vector2(0, 6), rng->randf_range(0.8f, 1.1f), flip); break;
@@ -413,13 +463,15 @@ void Level::build_props() {
 	// automatic ground cover on exposed terrain tops
 	for (int x = 0; x < width; x++) {
 		for (int y = 1; y < height; y++) {
-			if (at(x, y) != '#' || solid(x, y - 1) || at(x, y - 1) != '.') {
+			if (!is_ground(at(x, y)) || solid(x, y - 1) || at(x, y - 1) != '.') {
 				continue;
 			}
 			float r = rng->randf();
 			Vector2 base((x + rng->randf_range(0.1f, 0.9f)) * TILE, y * TILE + 8);
 			bool flip = rng->randf() < 0.5f;
-			if (!is_forest_col(x)) {
+			if (at(x, y) == 'g') {
+				// granite: its plants grow in its cracks (build_rocks)
+			} else if (!is_forest_col(x)) {
 				if (r < 0.55f) {
 					sprite(front, pick({ "props/grass_1.svg", "props/grass_2.svg", "props/grass_3.svg" }), base, rng->randf_range(0.7f, 1.1f), flip);
 				}

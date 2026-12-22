@@ -241,6 +241,80 @@ def kopje(name, seed, w, h, boulders):
     s.save(f"props/{name}.svg")
 
 
+def aloe(name, seed, w=130, h=170, spike=True):
+    """Aloe secundiflora, as on Serengeti kopjes: a rosette of fleshy, grey-green,
+    pale-spotted leaves curling out from rock clefts, red-tipped, and a branched
+    spike of coral-red flowers."""
+    rnd = random.Random(seed)
+    s = SVG(w, h, pad_side=10)
+    cx, base = w / 2, h
+    if spike:
+        stem = [(cx + 2, base - 30), (cx + 6, base - 90), (cx + 4, base - 120)]
+        s.line(stem, "#5d5a32", 4)
+        for bx, by, k in ((cx + 4, base - 122, 1.0), (cx + 22, base - 104, 0.8), (cx - 14, base - 100, 0.75)):
+            if (bx, by) != (cx + 4, base - 122):
+                s.line([(cx + 6, base - 86), (bx, by + 10), (bx, by)], "#5d5a32", 3)
+            for i in range(9):
+                fy = by - i * 4.2 * k
+                fx = bx + rnd.uniform(-1.5, 1.5)
+                col = "#c8452a" if i > 2 else "#e07a3a"
+                s.path(blob(fx, fy, 5.5 * k * (1 - i * 0.05), 3.2 * k, rnd, n=6, jitter=0.1), col, OUTLINE, 1.2)
+    leaves = []
+    for i in range(11):
+        a = -math.pi / 2 + rnd.uniform(-1.35, 1.35)
+        ln = rnd.uniform(38, 62) * (1.0 - 0.25 * abs(math.sin(a + math.pi / 2)) ** 3)
+        leaves.append((abs(a + math.pi / 2), a, ln))
+    leaves.sort(reverse=True)  # the outer, low leaves first
+    for _, a, ln in leaves:
+        pts, _ = wander(cx, base - 4, a, ln, 5, rnd, curl=0.0)
+        # leaves arch outward and the tips droop
+        sgn = 1 if math.cos(a) > 0 else -1
+        pts = [(x + sgn * (i / 5) ** 2 * ln * 0.25, y + (i / 5) ** 2.5 * ln * 0.22) for i, (x, y) in enumerate(pts)]
+        col = rnd.choice(["#7d9466", "#6f8a5a", "#88a070"])
+        s.path(taper_branch(pts, 13, 1.5), col, OUTLINE, 1.8)
+        tx, ty = pts[-1]
+        s.line([pts[-2], (tx, ty)], "#a34a2a", 2.2, 0.8)
+        for k in range(2, 4):
+            px, py = pts[k]
+            s.path(blob(px, py, 1.6, 1.0, rnd, n=5), "#d8e0c0", opacity=0.8)
+    s.save(f"props/{name}.svg")
+
+
+def euphorbia(name, seed, w=230, h=320):
+    """Candelabra tree (Euphorbia candelabrum), a kopje landmark: a short grey
+    trunk, then a bowl of thick, jointed, dark green arms curving up."""
+    rnd = random.Random(seed)
+    s = SVG(w, h, pad_top=10, pad_side=20)
+    cx, base = w / 2, h
+    top = base - h * 0.32
+    s.path(taper_branch([(cx, base), (cx + 2, base - h * 0.16), (cx, top)], 26, 18), "#8a8270", OUTLINE, 2.5)
+    arms = []
+    n = 9
+    for i in range(n):
+        u = (i + 0.5) / n * 2 - 1  # -1 .. 1 across the crown
+        x0 = cx + u * 10
+        spread = u * w * 0.38 * rnd.uniform(0.8, 1.05)
+        hh = (h - (base - top)) * (1 - 0.32 * u * u) * rnd.uniform(0.85, 1.0)
+        pts = []
+        for k in range(8):
+            t_ = k / 7
+            # out sideways first, then straight up: the candelabra
+            x = x0 + spread * math.sin(min(1, t_ * 1.8) * math.pi / 2)
+            y = top - hh * (t_ ** 1.25)
+            pts.append((x, y))
+        arms.append((abs(u), pts))
+    arms.sort(reverse=True)  # outer arms behind
+    for _, pts in arms:
+        s.path(taper_branch(pts, 17, 13), "#3f6232", OUTLINE, 2.2)
+        s.line([(x - 2.5, y) for x, y in pts[2:]], "#5d8a45", 2.5, 0.8)  # the lit rib
+        for k in range(2, 8, 2):  # constrictions between segments
+            x, y = pts[k]
+            s.line([(x - 7, y), (x + 7, y)], "#2a4422", 1.6, 0.9)
+        x, y = pts[-1]
+        s.path(blob(x, y - 2, 6, 4, rnd, n=6), "#3f6232", OUTLINE, 1.6)
+    s.save(f"props/{name}.svg")
+
+
 def termite_mound():
     rnd = random.Random(11)
     w, h = 170, 250
@@ -612,6 +686,9 @@ def main():
     kopje("kopje_1", 21, 460, 300, [(150, 220, 120, 80), (320, 230, 110, 70), (230, 120, 90, 60), (330, 140, 50, 35)])
     kopje("kopje_2", 22, 320, 220, [(110, 160, 90, 60), (220, 170, 80, 50), (170, 90, 60, 42)])
     termite_mound()
+    aloe("aloe_1", 31)
+    aloe("aloe_2", 32, w=110, h=80, spike=False)
+    euphorbia("euphorbia_1", 33)
     sav_bush("bush_sav_1", 41)
     sav_bush("bush_sav_2", 42, w=280, h=140)
     rock("rock_1", 51)

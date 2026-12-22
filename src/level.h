@@ -19,7 +19,8 @@ class Parallax2D;
 class WaterFx;
 
 // Builds a level from an ASCII map (see game/levels/demo.txt):
-// terrain tiles + merged collision, props, and parallax scenery.
+// terrain tiles ('#' soil; 'g' granite, drawn by RockArt) + merged collision,
+// props, and parallax scenery.
 class Level : public Node2D {
 	GDCLASS(Level, Node2D)
 
@@ -108,7 +109,9 @@ private:
 	bool solid(int x, int y) const;
 	bool is_forest_col(int x) const { return x >= forest_col; }
 
+	static bool is_ground(char c) { return c == '#' || c == 'g'; } // soil or granite
 	void build_tiles();
+	void build_rocks();
 	void build_collision();
 	void build_props();
 	void build_background();

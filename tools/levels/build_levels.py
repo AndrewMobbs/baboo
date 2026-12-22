@@ -40,7 +40,7 @@ def first_fruit():
     m.put(28, 'r')
     m.ground(34, 47, G - 1)                          # a one-tile rise: hop up
     m.put(37, 'M'); m.put(44, 'b')
-    m.ground(52, 70, G - 2)                          # a two-tile step: jump and grab the edge
+    m.kopje(52, 70, G - 2)                           # a two-tile granite step: jump and grab the edge
     m.put(55, 'K'); m.put(62, 'Y'); m.put(68, 'r')  # a fig up on the rise
     m.put(78, 'O'); m.put(85, 'b'); m.put(91, 'r')
     m.note(94, "a long open run: try the gallop")
@@ -71,7 +71,7 @@ def streams():
     m.put(88, 'T'); m.put(96, 'J'); m.put(102, 'b')
     m.put(112, 'L')
     m.put(118, 'M'); m.put(125, 'r')
-    m.ground(134, 146, G - 3)                        # kopje: three tiles up, too steep for the lion
+    m.kopje(134, 146, G - 3)                         # kopje: three tiles up, too steep for the lion
     m.put(136, 'K'); m.put(141, 'Y'); m.put(145, 'r')
     m.note(134, "kopje cliff: the lion's range ends here; climb it to escape")
     m.river(150, 155)                                # 6: a galloping jump, or swim
@@ -96,7 +96,7 @@ def long_grass():
     m.put(72, 'r'); m.put(78, 'b')
     m.river(83, 86)
     m.put(91, 'Y'); m.put(98, 'T')
-    m.ground(104, 113, G - 2)                        # a low kopje (cats can hop up this one)
+    m.kopje(104, 113, G - 2)                         # a low kopje (cats can hop up this one)
     m.put(106, 'K'); m.put(109, 'A'); m.put(112, 'r')
     m.river(118, 120)
     # the plain: 80 tiles of grass, a baobab and termite mounds, nothing to climb
@@ -151,7 +151,7 @@ def forest_edge():
     m.put(32, 'T'); m.put(38, 'A'); m.put(44, 'b')
     m.put(52, 'L')
     m.put(60, 'J'); m.put(66, 'M')
-    m.ground(71, 80, G - 3)                          # a kopje the lion can't climb ..
+    m.kopje(71, 80, G - 3)                           # a kopje the lion can't climb ..
     m.put(73, 'K'); m.put(78, 'r')
     m.river(81, 84, croc=82)                         # .. and a croc river below its far side
     m.put(90, 'b'); m.put(94, 'Y'); m.put(102, 'O'); m.put(110, 'T'); m.put(118, 'r')
@@ -185,9 +185,9 @@ def kopjes_and_rivers():
     m = Map(300, title="Kopjes and rivers", comment="kopjes, rivers and the plain", forest=207)
     m.put(4, 'P')
     m.put(9, 'T'); m.put(14, 'b'); m.put(19, 'r'); m.put(23, 'A'); m.put(29, 'M')
-    m.ground(33, 39, 27)
-    m.ground(40, 53, 25)
-    m.ground(54, 58, 27)
+    m.kopje(33, 39, 27)
+    m.kopje(40, 53, 25)
+    m.kopje(54, 58, 27)
     m.put(35, 'r', 27); m.put(41, 'K', 25); m.put(46, 'J', 25); m.put(52, 'K', 25); m.put(56, 'b', 27)
     m.put(62, 'b')
     m.river(65, 68)
