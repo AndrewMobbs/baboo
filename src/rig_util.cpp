@@ -149,6 +149,49 @@ void safe_fill(CanvasItem *ci, const PackedVector2Array &poly, const Color &c) {
 	ci->draw_colored_polygon(poly, c);
 }
 
+void fill_graded(CanvasItem *ci, const PackedVector2Array &poly, Vector2 a, const Color &ca, Vector2 b, const Color &cb) {
+	if (poly.size() < 3 || poly_area(poly) < 0.5f || Geometry2D::get_singleton()->triangulate_polygon(poly).is_empty()) {
+		return;
+	}
+	const Vector2 ab = b - a;
+	const float len2 = Math::max((float)ab.length_squared(), 0.001f);
+	PackedColorArray cols;
+	for (int i = 0; i < poly.size(); i++) {
+		cols.push_back(ca.lerp(cb, clamp01((poly[i] - a).dot(ab) / len2)));
+	}
+	ci->draw_polygon(poly, cols);
+}
+
+void draw_gape(CanvasItem *ci, const std::vector<Vector2> &upper, const std::vector<Vector2> &lower, const Color &throat, const Color &flesh,
+		float solid, float clear) {
+	const int n = (int)Math::min(upper.size(), lower.size());
+	if (n < 2) {
+		return;
+	}
+	constexpr int COLS = 14, ROWS = 6;
+	Vector2 p[COLS + 1][ROWS + 1];
+	Color c[COLS + 1][ROWS + 1];
+	for (int i = 0; i <= COLS; i++) {
+		const float u = i / (float)COLS;
+		const float f = u * (n - 1);
+		const int k = Math::min((int)f, n - 2);
+		const Vector2 a = upper[k].lerp(upper[k + 1], f - k), b = lower[k].lerp(lower[k + 1], f - k);
+		for (int j = 0; j <= ROWS; j++) {
+			const float v = j / (float)ROWS;
+			const float mid = 4.0f * v * (1.0f - v); // 1 half way between the jaws
+			p[i][j] = a.lerp(b, v);
+			c[i][j] = throat.lerp(flesh, clamp01(smoothstep(0.1f, clear, u) * 0.8f + (1.0f - mid) * 0.35f));
+			c[i][j].a *= 1.0f - smoothstep(solid, clear, u + 0.18f * mid);
+		}
+	}
+	for (int i = 0; i < COLS; i++) {
+		for (int j = 0; j < ROWS; j++) {
+			ci->draw_primitive(PackedVector2Array({ p[i][j], p[i + 1][j], p[i + 1][j + 1], p[i][j + 1] }),
+					PackedColorArray({ c[i][j], c[i + 1][j], c[i + 1][j + 1], c[i][j + 1] }), PackedVector2Array());
+		}
+	}
+}
+
 void draw_cel(CanvasItem *ci, const PackedVector2Array &poly, const Color &shade, Vector2 light) {
 	if (poly.size() < 3) {
 		return;

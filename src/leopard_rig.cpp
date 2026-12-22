@@ -29,6 +29,7 @@ const Color C_NOSE = hex(0x9a5a4a);      // pinkish-brown
 const Color C_IRIS = hex(0xc2b448);      // yellow-green
 const Color C_PUPIL = hex(0x120b05);
 const Color C_MOUTH = hex(0x4e1a1a);
+const Color C_FLESH = hex(0x8c3f3c);
 const Color C_TONGUE = hex(0xc8716c);
 const Color C_TOOTH = hex(0xf5eedc);
 const Color C_EAR_BACK = hex(0x241810);
@@ -344,8 +345,8 @@ void LeopardRig::draw_head() {
 	const Vector2 hinge = P(6, 9);
 	auto J = [&](float x, float y) { return hinge + rot(P(x, y) - hinge, jaw); };
 	if (jaw > 0.02f) {
-		safe_fill(this, catmull_closed({ P(8, 9), P(26, 10), P(36, 8), J(33, 16), J(22, 18), J(9, 14) }, 3), C_MOUTH);
-		safe_fill(this, catmull_closed({ J(10, 14), J(22, 13), J(31, 14), J(27, 18), J(15, 18) }, 3), C_TONGUE);
+		draw_gape(this, { P(9, 9), P(18, 9.5f), P(28, 9.5f), P(38, 7) }, { J(9, 13), J(17, 13), J(25, 13), J(34, 13) }, C_MOUTH, C_FLESH, 0.7f, 1.12f);
+		fill_graded(this, catmull_closed({ J(10, 13), J(16, 8.5f), J(22, 7.5f), J(28, 9), J(31, 12.5f), J(24, 16), J(13, 16) }, 3), J(13, 11), C_MOUTH, J(26, 11), C_TONGUE);
 		Vector2 b = J(30.0f, 14.0f);
 		Vector2 u = rot(P(0, -1), jaw), r = rot(P(1, 0), jaw);
 		PackedVector2Array tooth;

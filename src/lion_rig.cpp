@@ -32,6 +32,7 @@ const Color C_IRIS = hex(0xc8902a);
 const Color C_PUPIL = hex(0x140c06);
 const Color C_TEAR = hex(0x3c2717);     // dark line from the inner eye down the nose
 const Color C_MOUTH = hex(0x4e1a1a);
+const Color C_FLESH = hex(0x8c3f3c);  // lining of the mouth, in the light
 const Color C_TONGUE = hex(0xc26b68);
 const Color C_TOOTH = hex(0xf5eedc);
 const Color C_TUFT = hex(0x2c1b0f);     // tail tuft, ear backs
@@ -219,9 +220,9 @@ void LionRig::draw_head() {
 	auto J = [&](float x, float y) { return hinge + rot(P(x, y) - hinge, jaw); };
 	const Color chin_col = C_MUZZLE.lerp(C_FUR, 0.35f);
 	if (jaw > 0.02f) {
-		// mouth interior, tongue, lower canines
-		safe_fill(this, catmull_closed({ P(14, 10), P(44, 12), P(60, 9), J(56, 20), J(40, 23), J(16, 18) }, 3), C_MOUTH);
-		safe_fill(this, catmull_closed({ J(18, 17), J(36, 16), J(50, 18), J(44, 23), J(26, 22) }, 3), C_TONGUE);
+		// mouth interior, open to the air in front; tongue, lower canines
+		draw_gape(this, { P(18, 12), P(32, 12), P(46, 12), P(60, 10) }, { J(18, 18), J(32, 18), J(44, 18), J(56, 18) }, C_MOUTH, C_FLESH, 0.8f, 1.15f);
+		fill_graded(this, catmull_closed({ J(16, 18), J(27, 11), J(37, 9.5f), J(46, 12), J(50, 17), J(40, 22), J(24, 22) }, 3), J(24, 14), C_MOUTH, J(44, 14), C_TONGUE);
 		for (int i = 0; i < 2; i++) {
 			Vector2 b = J(52.0f - i * 6.0f, 18.5f);
 			Vector2 u = rot(P(0, -1), jaw);

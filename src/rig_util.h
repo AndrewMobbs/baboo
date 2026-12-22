@@ -79,6 +79,15 @@ PackedVector2Array seg_poly(Vector2 a, float ra, Vector2 b, float rb, float swel
 
 // Fill, skipping degenerate polygons Godot can't triangulate.
 void safe_fill(CanvasItem *ci, const PackedVector2Array &poly, const Color &c);
+// Fill shaded along the line from `a` (colour `ca`) to `b` (colour `cb`).
+void fill_graded(CanvasItem *ci, const PackedVector2Array &poly, Vector2 a, const Color &ca, Vector2 b, const Color &cb);
+// The inside of an open mouth seen from the side, between the edges of the two
+// jaws (as many points each, back to front). Dark in the throat, fleshier
+// toward the jaws and the front, and fading out to the open air between them:
+// solid as far as `solid` of the way along, gone by `clear` (0..1), sooner in
+// the middle of the gap than along the jaws.
+void draw_gape(CanvasItem *ci, const std::vector<Vector2> &upper, const std::vector<Vector2> &lower, const Color &throat, const Color &flesh,
+		float solid, float clear);
 // Cel shade: the part of `poly` not covered by a copy shifted toward the light.
 void draw_cel(CanvasItem *ci, const PackedVector2Array &poly, const Color &shade, Vector2 light);
 // Outline of a closed polygon, omitting the parts inside any of the masks.

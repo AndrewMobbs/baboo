@@ -300,8 +300,8 @@ void CrocRig::draw_head() {
 	};
 
 	if (g > 0.03f) {
-		// inside the mouth: the far edges of both jaws, the cheek skin
-		// stretched between them at the back, and the dark of the throat
+		// inside the mouth: the far edges of both jaws, and the dark of the
+		// throat between them, fading out to the open air in front
 		const float in = 5.5f * Math::min(1.0f, g * 2.0f);
 		PackedVector2Array palate, tongue;
 		for (float x = 122.0f; x >= 30.0f; x -= 4.0f) {
@@ -323,28 +323,15 @@ void CrocRig::draw_head() {
 				tooth(k, false, Vector2(3.0f, -in * 0.6f), 0.7f, 0.5f);
 			}
 		}
-		auto web = [&](float reach, float sag, const Color &c) {
-			const Vector2 a = U(Vector2(reach, line_y(LIP, reach))), b = L(Vector2(reach, line_y(GUM, reach)));
-			const Vector2 m = B(Vector2(reach - sag, 4.0f));
-			PackedVector2Array w;
-			w.push_back(U(Vector2(28.0f, 0.0f)));
-			for (float x = 36.0f; x < reach; x += 6.0f) {
-				w.push_back(U(Vector2(x, line_y(LIP, x))));
-			}
-			for (int i = 0; i <= 8; i++) {
-				const float u = i / 8.0f;
-				w.push_back(a.lerp(m, u).lerp(m.lerp(b, u), u));
-			}
-			for (float x = reach - 4.0f; x > 32.0f; x -= 6.0f) {
-				w.push_back(L(Vector2(x, line_y(GUM, x))));
-			}
-			safe_fill(this, w, c);
-		};
-		web(76.0f, 22.0f, C_THROAT);
 		safe_fill(this, palate, C_PALATE);
 		safe_fill(this, tongue, C_FLESH);
-		web(58.0f, 16.0f, C_FLESH);
-		web(48.0f, 10.0f, C_PALATE);
+		// over them, so both run back into the dark
+		std::vector<Vector2> top, bottom;
+		for (float x = 26.0f; x <= 110.0f; x += 6.0f) {
+			top.push_back(U(Vector2(x, line_y(LIP, x))));
+			bottom.push_back(L(Vector2(x, line_y(GUM, x))));
+		}
+		draw_gape(this, top, bottom, C_THROAT, C_FLESH, 0.3f, 0.85f);
 	}
 
 	// lower jaw: teeth first (shut, the upper jaw covers all but their tips)

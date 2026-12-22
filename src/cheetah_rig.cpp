@@ -27,6 +27,7 @@ const Color C_NOSE = hex(0x2a1d18);
 const Color C_IRIS = hex(0xd39a2c);
 const Color C_PUPIL = hex(0x140c06);
 const Color C_MOUTH = hex(0x4e1a1a);
+const Color C_FLESH = hex(0x8c3f3c);
 const Color C_TONGUE = hex(0xc8716c);
 const Color C_TOOTH = hex(0xf5eedc);
 const Color C_EAR_BACK = hex(0x2a1c12);
@@ -285,8 +286,8 @@ void CheetahRig::draw_head() {
 	const Vector2 hinge = P(6, 7);
 	auto J = [&](float x, float y) { return hinge + rot(P(x, y) - hinge, jaw); };
 	if (jaw > 0.02f) {
-		safe_fill(this, catmull_closed({ P(8, 7), P(24, 8), P(32, 6), J(29, 13), J(20, 15), J(9, 12) }, 3), C_MOUTH);
-		safe_fill(this, catmull_closed({ J(10, 12), J(20, 11), J(28, 12), J(24, 15), J(14, 15) }, 3), C_TONGUE);
+		draw_gape(this, { P(9, 7), P(17, 7.5f), P(25, 7.5f), P(33, 5) }, { J(9, 11), J(16, 11), J(23, 11), J(30, 11) }, C_MOUTH, C_FLESH, 0.7f, 1.12f);
+		fill_graded(this, catmull_closed({ J(9, 11), J(15, 7), J(20, 6), J(25, 7.5f), J(27, 10.5f), J(21, 13), J(12, 13) }, 3), J(12, 9), C_MOUTH, J(23, 9), C_TONGUE);
 		Vector2 b = J(26.0f, 12.0f);
 		Vector2 u = rot(P(0, -1), jaw), r = rot(P(1, 0), jaw);
 		PackedVector2Array tooth;
