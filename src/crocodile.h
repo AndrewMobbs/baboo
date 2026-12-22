@@ -73,6 +73,7 @@ public:
 	float roll = 0.0f;  // death roll angle (radians)
 	float tail_phase = 0.0f, tail_amp = 0.0f;
 	bool showcase = false; // loop through its behaviours, ignoring the baboon
+	bool rolling = false;  // held up out of the water, rolling slowly, to look at it (--croc-roll)
 	bool log_ai = false;
 
 	void set_level(Level *p_level) { level = p_level; }

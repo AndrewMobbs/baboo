@@ -195,6 +195,12 @@ void Crocodile::_physics_process(double p_delta) {
 	turn_cool = Math::max(0.0f, turn_cool - dt);
 	const float mid = (x0 + x1) * 0.5f;
 	const Vector2 bp = target ? target->get_position() : Vector2();
+	if (rolling) {
+		roll += 1.5f * dt;
+		gape = 0.3f + 0.3f * std::sin(roll * 0.23f);
+		set_position(Vector2(get_position().x, surf - 110.0f));
+		return;
+	}
 	const bool in_river = !showcase && baboon_in_river();
 	const bool near = !showcase && baboon_near();
 

@@ -39,8 +39,14 @@ private:
 	// profile of the neck + body (straight), interpolated at x
 	static float top_at(float x);
 	static float bot_at(float x);
-	Vector2 B(Vector2 p) const; // death roll, then bend
+	Vector2 B(Vector2 p) const; // bend
 	PackedVector2Array band(float xa, float xb, float fa, float fb, float step = 6.0f) const;
+	// death roll: the body as a tube and the head as two solid jaws, turned
+	// about its long axis
+	Vector2 R(float x, float y, float n) const; // n: toward the viewer, before the roll
+	void roll_band(float xa, float xb, float f, const Color &c);
+	void draw_body_rolled();
+	void draw_head_rolled();
 	void draw_body();
 	void draw_head();
 	void draw_eye(float up_a);

@@ -73,6 +73,15 @@ const Tooth LOWER_TEETH[] = { { 56, 3, 1.5f }, { 61, 3.6f, 1.5f }, { 66.5f, 3, 1
 	{ 89.5f, 4.6f, 1.8f }, { 95.5f, 5.4f, 1.9f }, { 101, 4, 1.6f }, { 115.5f, 4.6f, 1.8f }, { 121.5f, 7, 2.2f } };
 const Tooth FOURTH = { 107.0f, 11.0f, 2.7f };
 
+// The death roll turns it about this height.
+constexpr float ROLL_AXIS = 8.0f;
+// The body is a little wider than it's deep.
+constexpr float BODY_WIDE = 1.15f;
+
+// Half the width of the head from above: broad at the back, narrowing to the
+// snout, and swelling again at the nostrils.
+const std::vector<Vector2> HEAD_W = { { 4, 23 }, { 26, 23 }, { 44, 20 }, { 60, 14.5f }, { 76, 11 }, { 94, 9 }, { 106, 8 }, { 116, 9.5f }, { 124, 7.5f }, { 130, 2 } };
+
 float line_y(const std::vector<Vector2> &pts, float x) {
 	// pts ordered by x (either direction)
 	for (size_t i = 1; i < pts.size(); i++) {
@@ -114,12 +123,12 @@ void fragment() {
 float CrocRig::top_at(float x) { return profile(PT, x); }
 float CrocRig::bot_at(float x) { return profile(PB, x); }
 
-// Death roll: spun about its own long axis (belly up shows the pale underside)
-// before the body is hung down into the depths, so its far end never comes up.
-Vector2 CrocRig::B(Vector2 p) const {
-	const float axis = 8.0f;
-	p.y = axis + (p.y - axis) * std::cos(body->roll);
-	return body->bend(p);
+Vector2 CrocRig::B(Vector2 p) const { return body->bend(p); }
+
+// Spun about its own long axis before the body is hung down into the depths,
+// so its far end never comes up.
+Vector2 CrocRig::R(float x, float y, float n) const {
+	return B(Vector2(x, ROLL_AXIS + (y - ROLL_AXIS) * std::cos(body->roll) + n * std::sin(body->roll)));
 }
 
 // Strip of the body between depth fractions (0 top .. 1 belly), from xa back to xb.
@@ -220,6 +229,223 @@ void CrocRig::draw_body() {
 			x -= w;
 		}
 	}
+}
+
+// The part in view of a stripe along the rolling body: everything below `f`
+// (0 back .. 1 belly) seen side on, and the same on the far side.
+void CrocRig::roll_band(float xa, float xb, float f, const Color &c) {
+	const float r = body->roll, half = PI * 0.5f;
+	// angles round the body: -90 degrees the back, 0 the near side, 90 the belly
+	const float turn = std::atan2(BODY_WIDE * std::sin(r), std::cos(r));
+	const float edge = std::asin(Math::clamp(2.0f * f - 1.0f, -1.0f, 1.0f));
+	for (int k = -1; k <= 1; k++) {
+		const float a = Math::max(-half, edge + turn + k * TAU), b = Math::min(half, PI - edge + turn + k * TAU);
+		if (b - a < 0.02f) {
+			continue;
+		}
+		PackedVector2Array out;
+		const int n = Math::max(1, (int)std::ceil((xa - xb) / 6.0f));
+		for (int side = 0; side < 2; side++) {
+			for (int j = 0; j <= n; j++) {
+				const float x = lerpf(xa, xb, (float)(side ? n - j : j) / n);
+				const float h = (bot_at(x) - top_at(x)) * 0.5f, mid = (bot_at(x) + top_at(x)) * 0.5f;
+				const float hr = h * Vector2(std::cos(r), BODY_WIDE * std::sin(r)).length();
+				out.push_back(B(Vector2(x, ROLL_AXIS + (mid - ROLL_AXIS) * std::cos(r) + hr * std::sin(side ? b : a))));
+			}
+		}
+		safe_fill(this, out, c);
+	}
+}
+
+void CrocRig::draw_body_rolled() {
+	const float r = body->roll;
+	const float turn = std::atan2(BODY_WIDE * std::sin(r), std::cos(r));
+	const float stretch = Vector2(std::cos(r), BODY_WIDE * std::sin(r)).length();
+	// a point on the skin, `out` above it; angle as in roll_band, after the roll
+	auto skin = [&](float x, float a, float out) {
+		const float h = (bot_at(x) - top_at(x)) * 0.5f, mid = (bot_at(x) + top_at(x)) * 0.5f;
+		return B(Vector2(x, ROLL_AXIS + (mid - ROLL_AXIS) * std::cos(r) + (h * stretch + out) * std::sin(a)));
+	};
+	// two rows of keeled plates down the back, seen edge on or from above
+	auto plates = [&](bool front) {
+		for (int row = 0; row < 2; row++) {
+			const float a = -PI * 0.5f + turn + (row ? 0.2f : -0.2f);
+			const float facing_k = std::cos(a);
+			if ((facing_k > 0.0f) != front) {
+				continue;
+			}
+			int i = 0;
+			for (float x = 16.0f; x > -120.0f; i++) {
+				const float w = i < 3 ? 9.0f : 7.6f;
+				const float h = (i < 3 ? 6.5f : 5.2f) * (0.85f + 0.3f * jitter(i + 7));
+				const float xo = x + (row ? 0.0f : w * 0.45f);
+				const float wide = 0.13f * std::abs(facing_k); // seen from above they have some width
+				PackedVector2Array s;
+				s.push_back(skin(xo + w * 0.5f, a, -1.5f));
+				s.push_back(skin(xo + w * 0.1f, a - wide, h * 0.55f));
+				s.push_back(skin(xo - w * 0.38f, a - wide * 0.3f, h));
+				s.push_back(skin(xo - w * 0.5f, a, -1.5f));
+				s.push_back(skin(xo, a + wide, -1.0f));
+				safe_fill(this, s, row ? C_BACK : C_BACK_D);
+				s.push_back(s[0]);
+				draw_polyline(s, C_OUT, 1.2f, true);
+				x -= w;
+			}
+		}
+	};
+	plates(false);
+	roll_band(40.0f, -150.0f, 0.0f, C_BACK);
+	roll_band(40.0f, -140.0f, 0.42f, C_SIDE);
+	roll_band(40.0f, -130.0f, 0.74f, C_JAW);
+	roll_band(40.0f, -130.0f, 0.9f, C_BELLY);
+	// scales on both flanks
+	int id = 0;
+	for (int row = 0; row < 7; row++) {
+		const float gap = 6.2f + 0.3f * row;
+		const float a0 = std::asin(2.0f * (0.2f + row * 0.105f) - 1.0f);
+		const Color &face = row < 2 ? C_SIDE : (row < 5 ? C_JAW : C_BELLY);
+		for (float x = 22.0f - (row % 2) * gap * 0.5f; x > -80.0f; x -= gap) {
+			id++;
+			for (float a : { a0 + turn, PI - a0 + turn }) {
+				const float k = std::cos(a);
+				if (k < 0.15f) {
+					continue; // round the back
+				}
+				const float size = 2.3f + 0.5f * jitter(id);
+				const Vector2 c = skin(x, a, 0.0f);
+				safe_fill(this, ellipse(c + Vector2(0.0f, 0.5f), size + 0.5f, size * 0.85f * k + 0.4f, 0.0f, 8), Color(C_BACK_D, 0.8f));
+				safe_fill(this, ellipse(c, size, size * 0.8f * k, 0.0f, 8), Color(face, 0.55f + 0.3f * jitter(id + 99)));
+			}
+		}
+	}
+	PackedVector2Array line;
+	for (float x = 40.0f; x >= -150.0f; x -= 5.0f) {
+		line.push_back(skin(x, -PI * 0.5f, 0.0f));
+	}
+	for (float x = -150.0f; x <= 40.0f; x += 5.0f) {
+		line.push_back(skin(x, PI * 0.5f, 0.0f));
+	}
+	draw_polyline(line, C_OUT, 2.0f, true);
+	plates(true);
+}
+
+// Each jaw is a solid with a flat top, sloping sides and a flat underside; the
+// faces turned to the viewer are drawn, then the outline round them all.
+void CrocRig::draw_head_rolled() {
+	const float sn = std::sin(body->roll), cs = std::cos(body->roll);
+	const float up_a = -0.36f * body->gape, lo_a = 0.46f * body->gape;
+	const int N = 24;
+	auto jaw = [&](bool upper) {
+		const float open = upper ? up_a : lo_a;
+		const std::vector<Vector2> &hi = upper ? TOP : GUM, &lo = upper ? LIP : CHIN;
+		const float x0 = 14.0f, x1 = upper ? 129.0f : 125.5f;
+		// from the middle of the top, round the side, to the underside: how far
+		// down the jaw, how far out, and the colour of the face up to the next
+		struct Ring {
+			float v, w;
+			Color c;
+		};
+		const Ring up_r[] = { { 0.0f, 0.5f, C_BACK }, { 0.4f, 0.85f, C_SIDE }, { 1.0f, 1.0f, C_PALATE } };
+		const Ring lo_r[] = { { 0.0f, 0.95f, C_JAW }, { 0.65f, 0.8f, C_BELLY }, { 1.0f, 0.5f, C_BELLY } };
+		const Ring *rg = upper ? up_r : lo_r;
+		auto at = [&](int i, int ring, float d) {
+			const float x = lerpf(x0, x1, (float)i / N);
+			const float y = lerpf(line_y(hi, x), line_y(lo, x), rg[ring].v);
+			const Vector2 p = about(Vector2(x, y), HINGE, open);
+			return R(p.x, p.y, d * rg[ring].w * line_y(HEAD_W, x));
+		};
+		auto tooth = [&](const Tooth &k, float d, bool fourth) {
+			const float dn = upper ? 1.0f : -1.0f;
+			const float y = line_y(upper ? LIP : GUM, k.x) - dn * 1.2f;
+			const float n = d * line_y(HEAD_W, k.x) * (fourth ? 1.08f : (upper ? 1.0f : 0.9f));
+			auto T = [&](float x, float yy) {
+				const Vector2 p = about(Vector2(x, yy), HINGE, open);
+				return R(p.x, p.y, n);
+			};
+			PackedVector2Array p;
+			p.push_back(T(k.x - k.w, y));
+			p.push_back(T(k.x + k.w, y));
+			p.push_back(T(k.x - k.w * 0.3f, y + dn * (k.len + 1.2f)));
+			safe_fill(this, p, C_TOOTH);
+			p.push_back(p[0]);
+			draw_polyline(p, Color(C_OUT, 0.75f), 0.9f, true);
+		};
+		auto teeth = [&](float d) {
+			if (upper) {
+				for (const Tooth &k : UPPER_TEETH) {
+					tooth(k, d, false);
+				}
+			} else {
+				for (const Tooth &k : LOWER_TEETH) {
+					tooth(k, d, false);
+				}
+				tooth(FOURTH, d, true);
+			}
+		};
+		const float near_d = cs >= 0.0f ? 1.0f : -1.0f; // the side now toward the viewer
+		teeth(-near_d);
+		auto strip = [&](int ra, float da, int rb, float db, const Color &c) {
+			PackedVector2Array p;
+			for (int i = 0; i <= N; i++) {
+				p.push_back(at(i, ra, da));
+			}
+			for (int i = N; i >= 0; i--) {
+				p.push_back(at(i, rb, db));
+			}
+			safe_fill(this, p, c);
+		};
+		// the far side, then whichever of the top and underside shows, then the near side
+		strip(0, -near_d, 1, -near_d, rg[0].c);
+		strip(1, -near_d, 2, -near_d, rg[1].c);
+		if (sn > 0.0f) {
+			strip(0, -1.0f, 0, 1.0f, upper ? C_BACK : C_FLESH);
+		} else {
+			strip(2, -1.0f, 2, 1.0f, rg[2].c);
+		}
+		strip(0, near_d, 1, near_d, rg[0].c);
+		strip(1, near_d, 2, near_d, rg[1].c);
+		// outline
+		PackedVector2Array lo_line, hi_line;
+		for (int i = 0; i <= N; i++) {
+			Vector2 a = at(i, 0, 1.0f), b = a;
+			for (int ring = 0; ring < 3; ring++) {
+				for (float d : { -1.0f, 1.0f }) {
+					const Vector2 p = at(i, ring, d);
+					a = p.y < a.y ? p : a;
+					b = p.y > b.y ? p : b;
+				}
+			}
+			hi_line.push_back(a);
+			lo_line.push_back(b);
+		}
+		for (int i = lo_line.size() - 1; i >= 0; i--) {
+			hi_line.push_back(lo_line[i]);
+		}
+		draw_polyline(hi_line, C_OUT, 2.0f, true);
+		teeth(near_d);
+		if (!upper) {
+			return;
+		}
+		// eyes and nostrils, high on the skull: both show from above
+		for (float d : { -near_d, near_d }) {
+			const float k = 0.8f * d * cs + 0.6f * sn; // how far it's turned to the viewer
+			if (k < 0.1f) {
+				continue;
+			}
+			const Vector2 e0 = about(Vector2(54.0f, -13.6f), HINGE, open), n0 = about(Vector2(120.0f, -9.0f), HINGE, open);
+			const Vector2 e = R(e0.x, e0.y, d * 12.0f), f = R(e0.x + 10.0f, e0.y, d * 12.0f) - e;
+			const float a = std::atan2(f.y, f.x);
+			safe_fill(this, ellipse(e, 7.5f, 4.6f * k + 0.6f, a, 16), C_BACK_D);
+			safe_fill(this, ellipse(e, 5.0f, 3.6f * k + 0.4f, a, 16), C_OUT);
+			safe_fill(this, ellipse(e, 3.7f, 2.7f * k, a, 16), C_IRIS);
+			safe_fill(this, ellipse(e, 0.7f, 2.6f * k, a, 10), C_OUT);
+			safe_fill(this, ellipse(R(n0.x, n0.y, d * 3.6f), 2.2f, 1.2f * k + 0.2f, a, 10), C_OUT);
+		}
+	};
+	// the jaw further from the viewer first
+	const bool upper_near = sn > -0.1f;
+	jaw(!upper_near);
+	jaw(upper_near);
 }
 
 void CrocRig::draw_eye(float up_a) {
@@ -455,6 +681,11 @@ void CrocRig::draw_head() {
 
 void CrocRig::_draw() {
 	if (!body) {
+		return;
+	}
+	if (std::sin(body->roll * 0.5f) * std::sin(body->roll * 0.5f) > 0.004f) { // (not right way up)
+		draw_body_rolled();
+		draw_head_rolled();
 		return;
 	}
 	draw_body();

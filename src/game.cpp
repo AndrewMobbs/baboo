@@ -204,7 +204,7 @@ void Game::_ready() {
 	int leopard_col = -1;
 	bool no_leopards = false, leopard_log = false, watch_leopard = false, leopard_turn = false;
 	int croc_col = -1;
-	bool no_crocs = false, croc_log = false, watch_croc = false;
+	bool no_crocs = false, croc_log = false, watch_croc = false, croc_roll = false;
 	int python_col = -1;
 	bool no_pythons = false, python_log = false, watch_python = false;
 	auto ground_at = [&](int col) {
@@ -266,6 +266,9 @@ void Game::_ready() {
 			leopard_col = a.substr(10).to_int();
 		} else if (a == "--no-leopards") {
 			no_leopards = true;
+		} else if (a == "--croc-roll") {
+			croc_col = 0;
+			croc_roll = true;
 		} else if (a == "--croc") {
 			croc_col = 0;
 		} else if (a.begins_with("--croc=")) {
@@ -461,7 +464,9 @@ void Game::_ready() {
 	if (croc_col >= 0) {
 		// a demonstration crocodile looping through its behaviours
 		const int col = croc_col > 0 ? croc_col : 237;
-		add_croc(Vector2((col + 0.5f) * Level::TILE, 0.0f))->showcase = true;
+		Crocodile *c = add_croc(Vector2((col + 0.5f) * Level::TILE, 0.0f));
+		c->showcase = true;
+		c->rolling = croc_roll;
 	} else if (!no_crocs) {
 		for (const Vector2 &p : level->get_croc_spawns()) {
 			Crocodile *c = add_croc(p);
