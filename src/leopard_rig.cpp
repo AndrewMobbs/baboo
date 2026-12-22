@@ -8,7 +8,6 @@
 
 using namespace godot;
 using namespace godot::rig;
-using catrig::hash1;
 
 namespace {
 
@@ -34,10 +33,6 @@ const Color C_TONGUE = hex(0xc8716c);
 const Color C_TOOTH = hex(0xf5eedc);
 const Color C_EAR_BACK = hex(0x241810);
 const Color C_EAR_IN = hex(0xeadbbd);
-
-bool inside(const PackedVector2Array &poly, Vector2 p) {
-	return poly.size() > 2 && Geometry2D::get_singleton()->is_point_in_polygon(p, poly);
-}
 
 } // namespace
 
@@ -148,13 +143,7 @@ void LeopardRig::rosette(Vector2 c, float r, float seed, const Color &ink, float
 // move with the body; solid spots lower down, sparser on the white belly.
 void LeopardRig::draw_torso_coat(const PackedVector2Array &poly, const std::vector<Vector2> &top, const std::vector<Vector2> &bot) {
 	const int N = (int)top.size() - 1;
-	auto at = [&](float s, float v) {
-		float fi = Math::clamp(s, 0.0f, 1.0f) * N;
-		int i0 = Math::min((int)fi, N - 1);
-		float w = fi - i0;
-		Vector2 tp = lerpv(top[i0], top[i0 + 1], w), bp = lerpv(bot[i0], bot[i0 + 1], w);
-		return lerpv(bp, tp, v);
-	};
+	auto at = [&](float s, float v) { return between(bot, top, s, v); };
 	// pale lower flanks, blending to the white belly
 	{
 		PackedVector2Array pale;
@@ -164,10 +153,7 @@ void LeopardRig::draw_torso_coat(const PackedVector2Array &poly, const std::vect
 		for (int i = N; i >= 0; i--) {
 			pale.push_back(at((float)i / N, -0.2f));
 		}
-		TypedArray<PackedVector2Array> r = Geometry2D::get_singleton()->intersect_polygons(pale, poly);
-		for (int i = 0; i < r.size(); i++) {
-			safe_fill(this, (PackedVector2Array)r[i], Color(C_PALE, 0.7f));
-		}
+		fill_clipped(this, pale, poly, Color(C_PALE, 0.7f));
 	}
 	const int cols = 8, rows = 4;
 	for (int a = 0; a < cols; a++) {
@@ -253,10 +239,7 @@ void LeopardRig::draw_tail_end(const PackedVector2Array &poly) {
 	};
 	Geometry2D *geo = Geometry2D::get_singleton();
 	auto clip_fill = [&](const PackedVector2Array &q, const Color &col) {
-		TypedArray<PackedVector2Array> r = geo->intersect_polygons(q, poly);
-		for (int i = 0; i < r.size(); i++) {
-			safe_fill(this, (PackedVector2Array)r[i], col);
-		}
+		fill_clipped(this, q, poly, col);
 	};
 	// the white underside from half way: on the side facing down
 	{
@@ -307,9 +290,7 @@ void LeopardRig::draw_tail_end(const PackedVector2Array &poly) {
 		q.push_back(p1 - n1 * 1.0f + t1 * 6.0f);
 		clip_fill(q, C_SPOT);
 	}
-	PackedVector2Array closed = poly;
-	closed.push_back(poly[0]);
-	draw_polyline(closed, C_OUTLINE, 2.2f, true);
+	draw_closed(this, poly, C_OUTLINE, 2.2f);
 }
 
 // A thick, muscular neck, white at the throat, spotted.
@@ -333,13 +314,10 @@ void LeopardRig::draw_front() {
 		th.push_back(b + dn * 24.0f + d * 6.0f);
 		th.push_back(b + dn * 3.0f + d * 6.0f);
 		th.push_back(a + dn * 6.0f + d * 8.0f);
-		TypedArray<PackedVector2Array> r = Geometry2D::get_singleton()->intersect_polygons(th, neck);
-		for (int i = 0; i < r.size(); i++) {
-			safe_fill(this, (PackedVector2Array)r[i], Color(C_WHITE, 1.0f - face));
-		}
+		fill_clipped(this, th, neck, Color(C_WHITE, 1.0f - face));
 	}
 	// (fewer as it shortens, so they don't crowd together)
-	const float len = (b - a).length() / Math::max(1.0f, (shoulder0 + Vector2(10.0f, 4.0f)).distance_to(head_pos + Vector2(-7.0f, 3.0f)));
+	const float len = (b - a).length() / Math::max(1.0f, (side_spine.shoulder + Vector2(10.0f, 4.0f)).distance_to(head_pos + Vector2(-7.0f, 3.0f)));
 	for (int i = 0; i < 7; i++) {
 		for (int j = 0; j < 4; j++) {
 			float h = hash1(i * 3.3f + j * 11.1f);
@@ -364,13 +342,7 @@ void LeopardRig::draw_head() {
 	const float side_on = std::abs(yaw_head.c);
 	// starting to turn: the muzzle shortens, the skull keeps its width
 	auto P = [side_on](float x, float y) { return Vector2(x > 0.0f ? x * side_on : x, y); };
-	auto line = [&](std::initializer_list<Vector2> pts, const Color &c, float w) {
-		PackedVector2Array p;
-		for (const Vector2 &v : pts) {
-			p.push_back(v);
-		}
-		draw_polyline(p, c, w, true);
-	};
+	auto line = [this](std::initializer_list<Vector2> pts, const Color &c, float w) { stroke(this, pts, c, w); };
 	const Vector2 LIGHT(-2.0f, -6.0f);
 
 	// Head-local: +x forward, origin mid-cranium. Broad and strong: a domed
@@ -395,11 +367,7 @@ void LeopardRig::draw_head() {
 		fill_graded(this, catmull_closed({ J(10, 13), J(16, 8.5f), J(22, 7.5f), J(28, 9), J(31, 12.5f), J(24, 16), J(13, 16) }, 3), J(13, 11), C_MOUTH, J(26, 11), C_TONGUE);
 		Vector2 b = J(30.0f, 14.0f);
 		Vector2 u = rot(P(0, -1), jaw), r = rot(P(1, 0), jaw);
-		PackedVector2Array tooth;
-		tooth.push_back(b - r * 1.9f);
-		tooth.push_back(b + u * 6.0f);
-		tooth.push_back(b + r * 1.9f);
-		draw_shape(tooth, C_TOOTH, 1.0f);
+		draw_shape(tri(b - r * 1.9f, b + u * 6.0f, b + r * 1.9f), C_TOOTH, 1.0f);
 	}
 	// chin and lower jaw: white, heavy
 	PackedVector2Array chin = catmull_closed({ J(3, 10), J(17, 12), J(31, 11), J(34, 14), J(27, 19), J(13, 19), J(2, 14) }, 3);
@@ -433,11 +401,7 @@ void LeopardRig::draw_head() {
 	if (jaw <= 0.02f) {
 		line({ P(37, 8), P(29, 10.5f), P(17, 11) }, C_OUTLINE, 1.8f);
 	} else {
-		PackedVector2Array tooth;
-		tooth.push_back(P(29, 9.5f));
-		tooth.push_back(P(31.0f, 9.5f + 7.0f * Math::min(1.0f, jaw * 2.5f)));
-		tooth.push_back(P(33, 9.5f));
-		draw_shape(tooth, C_TOOTH, 1.0f);
+		draw_shape(tri(P(29, 9.5f), P(31.0f, 9.5f + 7.0f * Math::min(1.0f, jaw * 2.5f)), P(33, 9.5f)), C_TOOTH, 1.0f);
 	}
 	// whiskers: long and white
 	for (int i = 0; i < 3; i++) {
@@ -463,9 +427,7 @@ void LeopardRig::draw_head() {
 			lp.push_back(Vector2(eye[i].x, Math::min(eye[i].y, lid_y(eye[i].x))));
 		}
 		safe_fill(this, lp, C_FUR);
-		PackedVector2Array ol = eye;
-		ol.push_back(eye[0]);
-		draw_polyline(ol, C_OUTLINE, 1.9f, true);
+		draw_closed(this, eye, C_OUTLINE, 1.9f);
 		line({ ec + P(-6, -4.5f + snarl * 1.5f), ec + P(1, -6.0f + snarl * 2.0f), ec + P(7, -3.5f) }, C_OUTLINE, 1.8f);
 		// snarl: the nose wrinkles
 		if (snarl > 0.3f) {

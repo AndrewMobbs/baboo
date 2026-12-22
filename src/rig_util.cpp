@@ -61,6 +61,61 @@ PackedVector2Array capsule(Vector2 a, float ra, Vector2 b, float rb, int n) {
 	return hull;
 }
 
+PackedVector2Array hull(std::initializer_list<Vector2> pts) {
+	PackedVector2Array p;
+	for (const Vector2 &v : pts) {
+		p.push_back(v);
+	}
+	p = Geometry2D::get_singleton()->convex_hull(p);
+	if (p.size() > 1) {
+		p.remove_at(p.size() - 1); // convex_hull repeats the first point
+	}
+	return p;
+}
+
+PackedVector2Array tri(Vector2 a, Vector2 b, Vector2 c) {
+	PackedVector2Array p;
+	p.push_back(a);
+	p.push_back(b);
+	p.push_back(c);
+	return p;
+}
+
+bool inside(const PackedVector2Array &poly, Vector2 p) {
+	return poly.size() > 2 && Geometry2D::get_singleton()->is_point_in_polygon(p, poly);
+}
+
+Vector2 between(const std::vector<Vector2> &from, const std::vector<Vector2> &to, float s, float v) {
+	const int n = (int)from.size() - 1;
+	const float fi = Math::clamp(s, 0.0f, 1.0f) * n;
+	const int i = Math::min((int)fi, n - 1);
+	return lerpv(lerpv(from[i], from[i + 1], fi - i), lerpv(to[i], to[i + 1], fi - i), v);
+}
+
+void fill_clipped(CanvasItem *ci, const PackedVector2Array &poly, const PackedVector2Array &clip, const Color &c) {
+	const TypedArray<PackedVector2Array> r = Geometry2D::get_singleton()->intersect_polygons(poly, clip);
+	for (int i = 0; i < r.size(); i++) {
+		safe_fill(ci, (PackedVector2Array)r[i], c);
+	}
+}
+
+void stroke(CanvasItem *ci, std::initializer_list<Vector2> pts, const Color &c, float width) {
+	PackedVector2Array p;
+	for (const Vector2 &v : pts) {
+		p.push_back(v);
+	}
+	ci->draw_polyline(p, c, width, true);
+}
+
+void draw_closed(CanvasItem *ci, const PackedVector2Array &poly, const Color &c, float width) {
+	if (poly.size() < 3) {
+		return;
+	}
+	PackedVector2Array p = poly;
+	p.push_back(poly[0]);
+	ci->draw_polyline(p, c, width, true);
+}
+
 float poly_area(const PackedVector2Array &p) {
 	float a = 0;
 	int n = p.size();

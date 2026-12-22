@@ -571,29 +571,14 @@ void Leopard::step_showcase(float dt) {
 		{ 1.5f, 0.0f, false, 0, 0, 0 },     // 11 stop
 		{ 2.0f, 100.0f, false, 0, 0, 0 },   // 12 walk
 	};
-	const int n = (int)(sizeof(steps) / sizeof(steps[0]));
-	float total = 0.0f;
-	for (const Step &s : steps) {
-		total += s.dur;
-	}
-	float t0 = showcase_t;
-	showcase_t += dt;
-	float tt = std::fmod(showcase_t, total), tp = std::fmod(t0, total);
-	float acc = 0.0f;
-	int i = 0;
-	for (i = 0; i < n; i++) {
-		if (tt < acc + steps[i].dur) {
-			break;
-		}
-		acc += steps[i].dur;
-	}
-	float local = tt - acc, local_prev = tp - acc;
+	const cat::StepClock at = cat::step_clock(steps, showcase_t, dt);
+	const int i = at.i;
 	want_speed = steps[i].speed;
 	want_lie = steps[i].lie;
 	crouch = steps[i].crouch;
 	fear = steps[i].fear;
 	snarl = damp_to(snarl, steps[i].snarl, dt);
-	if (i == 10 && local >= 1.2f && local_prev < 1.2f) {
+	if (i == 10 && at.reached(1.2f)) {
 		leap(480.0f, get_velocity().x);
 	}
 }

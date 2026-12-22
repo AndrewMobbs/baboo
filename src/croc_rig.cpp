@@ -203,9 +203,7 @@ void CrocRig::draw_body() {
 			safe_fill(this, ellipse(c, r, r * 0.72f, a, 8), Color(face, 0.55f + 0.3f * jitter(id + 99)));
 		}
 	}
-	PackedVector2Array whole_c = whole;
-	whole_c.push_back(whole[0]);
-	draw_polyline(whole_c, C_OUT, 2.0f, true);
+	draw_closed(this, whole, C_OUT, 2.0f);
 
 	// armour: big keeled plates on the nape, then rows along the back; the far
 	// row shows dark behind the near one

@@ -9,7 +9,6 @@
 
 using namespace godot;
 using namespace godot::rig;
-using catrig::hash1;
 
 namespace {
 
@@ -183,13 +182,7 @@ void LionRig::draw_head() {
 	draw_set_transform_matrix(head_xform());
 	// starting to turn: the muzzle shortens, the skull keeps its width
 	auto P = [side_on](float x, float y) { return Vector2(x > 0.0f ? x * side_on : x, y); };
-	auto line = [&](std::initializer_list<Vector2> pts, const Color &c, float w) {
-		PackedVector2Array p;
-		for (const Vector2 &v : pts) {
-			p.push_back(v);
-		}
-		draw_polyline(p, c, w, true);
-	};
+	auto line = [this](std::initializer_list<Vector2> pts, const Color &c, float w) { stroke(this, pts, c, w); };
 	const Vector2 LIGHT(-2.0f, -6.0f);
 
 	// Head-local: +x forward, origin mid-cranium. Long straight nose bridge to a
@@ -220,9 +213,7 @@ void LionRig::draw_head() {
 		}
 		safe_fill(this, tufted, C_RUFF);
 		draw_cel(this, tufted, C_MANE_IN, LIGHT);
-		PackedVector2Array c = tufted;
-		c.push_back(tufted[0]);
-		draw_polyline(c, Color(C_OUTLINE, 0.7f), 1.6f, true);
+		draw_closed(this, tufted, Color(C_OUTLINE, 0.7f), 1.6f);
 	}
 
 	// ears: small and round, dark-backed, half buried in the mane
@@ -245,11 +236,7 @@ void LionRig::draw_head() {
 		for (int i = 0; i < 2; i++) {
 			Vector2 b = J(52.0f - i * 6.0f, 18.5f);
 			Vector2 u = rot(P(0, -1), jaw);
-			PackedVector2Array tooth;
-			tooth.push_back(b - rot(P(1, 0), jaw) * 2.6f);
-			tooth.push_back(b + u * (9.0f - i * 3.0f) + rot(P(1, 0), jaw) * 0.6f);
-			tooth.push_back(b + rot(P(1, 0), jaw) * 2.6f);
-			draw_shape(tooth, C_TOOTH, 1.2f);
+			draw_shape(tri(b - rot(P(1, 0), jaw) * 2.6f, b + u * (9.0f - i * 3.0f) + rot(P(1, 0), jaw) * 0.6f, b + rot(P(1, 0), jaw) * 2.6f), C_TOOTH, 1.2f);
 		}
 	}
 	// chin: a rounded, slightly paler lower jaw
@@ -292,11 +279,7 @@ void LionRig::draw_head() {
 		// upper canines, hanging from the lip
 		for (int i = 0; i < 2; i++) {
 			Vector2 b = P(54.0f - i * 6.0f, 13.5f);
-			PackedVector2Array tooth;
-			tooth.push_back(b + P(-2.6f, 0));
-			tooth.push_back(b + P(0.4f, 10.0f - i * 3.0f) * Math::min(1.0f, jaw * 2.5f));
-			tooth.push_back(b + P(2.6f, 0));
-			draw_shape(tooth, C_TOOTH, 1.2f);
+			draw_shape(tri(b + P(-2.6f, 0), b + P(0.4f, 10.0f - i * 3.0f) * Math::min(1.0f, jaw * 2.5f), b + P(2.6f, 0)), C_TOOTH, 1.2f);
 		}
 	}
 
@@ -320,9 +303,7 @@ void LionRig::draw_head() {
 		}
 		safe_fill(this, lp, C_FUR);
 		line({ Vector2(ec.x - 6.5f, lid_y(ec.x - 6.5f)), Vector2(ec.x + 6.5f, lid_y(ec.x + 6.5f)) }, C_OUTLINE, 1.7f);
-		PackedVector2Array ol = eye;
-		ol.push_back(eye[0]);
-		draw_polyline(ol, C_OUTLINE, 2.0f, true);
+		draw_closed(this, eye, C_OUTLINE, 2.0f);
 		// tear line from the inner corner down the side of the nose
 		line({ ec + P(6.0f, 1.5f), ec + P(11.0f, 7.0f), ec + P(17.0f, 14.0f) }, C_TEAR, 1.8f);
 		// heavy brow
@@ -341,24 +322,7 @@ void LionRig::draw_head() {
 void LionRig::draw_head_front(float c, float s) {
 	draw_set_transform_matrix(head_xform());
 	auto F = [c, s](float x, float y, float n) { return Vector2(x * c - n * s, y); };
-	auto hull = [](std::initializer_list<Vector2> pts) {
-		PackedVector2Array p;
-		for (const Vector2 &v : pts) {
-			p.push_back(v);
-		}
-		p = Geometry2D::get_singleton()->convex_hull(p);
-		if (p.size() > 1) {
-			p.remove_at(p.size() - 1); // convex_hull repeats the first point
-		}
-		return p;
-	};
-	auto line = [&](std::initializer_list<Vector2> pts, const Color &col, float w) {
-		PackedVector2Array p;
-		for (const Vector2 &v : pts) {
-			p.push_back(v);
-		}
-		draw_polyline(p, col, w, true);
-	};
+	auto line = [this](std::initializer_list<Vector2> pts, const Color &col, float w) { stroke(this, pts, col, w); };
 	const Vector2 LIGHT(-2.0f * c, -6.0f);
 	const float jaw = Math::max(Math::max(yawn * 0.95f, snarl * 0.45f), pant * (0.17f + 0.06f * std::sin(t * 18.0f)));
 
@@ -382,9 +346,7 @@ void LionRig::draw_head_front(float c, float s) {
 		}
 		draw_shape(tufted, C_RUFF, 0.0f);
 		draw_cel(this, tufted, C_MANE_IN, LIGHT);
-		PackedVector2Array closed = tufted;
-		closed.push_back(tufted[0]);
-		draw_polyline(closed, Color(C_OUTLINE, 0.7f), 1.6f, true);
+		draw_closed(this, tufted, Color(C_OUTLINE, 0.7f), 1.6f);
 	}
 
 	// ears: the far one first
@@ -452,9 +414,7 @@ void LionRig::draw_head_front(float c, float s) {
 		}
 	}
 	{
-		PackedVector2Array closed = face;
-		closed.push_back(face[0]);
-		draw_polyline(closed, C_OUTLINE, 2.2f, true);
+		draw_closed(this, face, C_OUTLINE, 2.2f);
 	}
 
 	// eyes
@@ -481,9 +441,7 @@ void LionRig::draw_head_front(float c, float s) {
 		safe_fill(this, lp, C_FUR);
 		const Vector2 l0 = E(-6.8f, 0.0f), l1 = E(6.5f, 0.0f);
 		line({ Vector2(l0.x, lid_y(l0.x)), Vector2(l1.x, lid_y(l1.x)) }, C_OUTLINE, 1.7f);
-		PackedVector2Array ol = eye;
-		ol.push_back(eye[0]);
-		draw_polyline(ol, C_OUTLINE, 1.9f, true);
+		draw_closed(this, eye, C_OUTLINE, 1.9f);
 		line({ E(6.0f, 2.0f), F(34, -7, d * 9.0f), F(46, -1, d * 10.0f) }, C_TEAR, 1.7f); // tear line
 		const float bl = snarl * 1.8f;
 		safe_fill(this, catmull_closed({ E(-9, -5), E(-3, -9.5f + bl), E(6, -7.0f + bl), E(8, -2.5f), E(1, -5), E(-7, -3) }, 3), C_FUR_SHADE);

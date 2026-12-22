@@ -33,6 +33,8 @@ inline Vector2 lerpv(Vector2 a, Vector2 b, float w) { return a + (b - a) * w; }
 // Frame-rate independent exponential approach.
 inline float damp(float cur, float target, float rate, float dt) { return lerpf(cur, target, 1.0f - std::exp(-rate * dt)); }
 inline float fract(float x) { return x - std::floor(x); }
+// 0..1, fixed for each x: scatter that stays put from frame to frame.
+inline float hash1(float x) { return fract(std::sin(x * 12.9898f) * 43758.5453f); }
 // The part of the world on screen, and `margin` around it. Art that's redrawn
 // every frame skips what's outside: building it is most of a frame's time.
 Rect2 view_rect(const CanvasItem *ci, float margin);
@@ -64,6 +66,14 @@ Vector2 keep_below(Vector2 root, Vector2 target, float min_down, float soft = 10
 PackedVector2Array ellipse(Vector2 c, float rx, float ry, float rotation = 0.0f, int n = 28);
 // Convex hull of two circles.
 PackedVector2Array capsule(Vector2 a, float ra, Vector2 b, float rb, int n = 16);
+// Convex hull of a few points.
+PackedVector2Array hull(std::initializer_list<Vector2> pts);
+PackedVector2Array tri(Vector2 a, Vector2 b, Vector2 c);
+bool inside(const PackedVector2Array &poly, Vector2 p);
+// Between two lines of as many points each (a body's belly and back): `s` along
+// them, `v` across from the first to the second. Markings placed this way move
+// with the body.
+Vector2 between(const std::vector<Vector2> &from, const std::vector<Vector2> &to, float s, float v);
 float poly_area(const PackedVector2Array &p);
 // Union of two polygons (the largest piece, if they don't overlap).
 PackedVector2Array merge(const PackedVector2Array &a, const PackedVector2Array &b);
@@ -79,6 +89,11 @@ PackedVector2Array seg_poly(Vector2 a, float ra, Vector2 b, float rb, float swel
 
 // Fill, skipping degenerate polygons Godot can't triangulate.
 void safe_fill(CanvasItem *ci, const PackedVector2Array &poly, const Color &c);
+// Fill the part of `poly` that's within `clip`.
+void fill_clipped(CanvasItem *ci, const PackedVector2Array &poly, const PackedVector2Array &clip, const Color &c);
+// A line through a few points; and one round a polygon.
+void stroke(CanvasItem *ci, std::initializer_list<Vector2> pts, const Color &c, float width);
+void draw_closed(CanvasItem *ci, const PackedVector2Array &poly, const Color &c, float width);
 // Fill shaded along the line from `a` (colour `ca`) to `b` (colour `cb`).
 void fill_graded(CanvasItem *ci, const PackedVector2Array &poly, Vector2 a, const Color &ca, Vector2 b, const Color &cb);
 // The inside of an open mouth seen from the side, between the edges of the two
@@ -93,6 +108,55 @@ void draw_cel(CanvasItem *ci, const PackedVector2Array &poly, const Color &shade
 // Outline of a closed polygon, omitting the parts inside any of the masks.
 void draw_outline_masked(CanvasItem *ci, const PackedVector2Array &poly, std::initializer_list<const PackedVector2Array *> masks,
 		float width, const Color &color);
+
+// The line of the back, from the hips to the shoulders, bent toward `mid`.
+struct Spine {
+	Vector2 hip, mid, shoulder;
+	Vector2 at(float s) const {
+		const float u = 1.0f - s;
+		return hip * (u * u) + mid * (2.0f * u * s) + shoulder * (s * s);
+	}
+	Vector2 normal(float s) const { // upward
+		const float u = 1.0f - s;
+		const Vector2 tg = ((mid - hip) * (2.0f * u) + (shoulder - mid) * (2.0f * s)).normalized();
+		return Vector2(tg.y, -tg.x);
+	}
+};
+
+// A tail: a chain of N springy joints, each following the one before it, that
+// lags and whips with the body's acceleration and sways a little at rest.
+template <int N>
+struct TailSim {
+	float k = 700.0f, taper = 0.5f; // stiffness, and how much of it is lost by the tip
+	float zeta = 0.3f;              // damping ratio
+	float whip = 0.010f;            // response to acceleration
+	float sway = 4.0f, sway_rate = 1.3f, sway_lag = 0.4f;
+	float a[N] = {}, w[N] = {}; // joint angles (absolute), and their rates
+	bool ready = false;
+
+	// rest: the pose it springs toward; lean: turns the root with the body
+	void update(const float (&rest)[N], float lean, Vector2 acc, float calm, float t, float dt) {
+		for (int i = 0; i < N; i++) {
+			const float target = i == 0 ? rest[0] + lean : a[i - 1] + (rest[i] - rest[i - 1]);
+			const float ki = k * (1.0f - taper * i / N);
+			const float c = 2.0f * std::sqrt(ki) * zeta;
+			const Vector2 d = dir(a[i]);
+			const float torque = (acc.x * d.y - acc.y * d.x) * whip * (0.4f + (float)i / N);
+			w[i] += (ki * (target - a[i]) - c * w[i] + torque + std::sin(t * sway_rate - i * sway_lag) * sway * calm) * dt;
+		}
+		for (int i = 0; i < N; i++) {
+			a[i] += w[i] * dt;
+		}
+	}
+	// start at rest, turned by `lean`
+	void start(const float (&rest)[N], float lean) {
+		for (int i = 0; i < N && !ready; i++) {
+			a[i] = rest[i] + lean;
+			w[i] = 0.0f;
+		}
+		ready = true;
+	}
+};
 
 } // namespace rig
 } // namespace godot

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "rig_util.h"
+
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
@@ -147,16 +149,14 @@ protected:
 	Yaw yaw_head, yaw_sh, yaw_hip, yaw_tail;
 	float turn_face = 0.0f; // the body's 0 side on .. 1 facing the viewer
 	Vector2 head_at;        // head_pos, as drawn
-	Vector2 hip0, ctrl0, shoulder0; // the spine side on
+	rig::Spine side_spine;  // the spine side on
 	bool head_init = false;
 	Vector2 mane_lag, mane_lag_v; // fur that trails the head's motion
 	float pouch = 0.0f, pouch_v = 0.0f;
 
 	// tail
 	static const int TAIL_N = 15;
-	float tail_a[TAIL_N];
-	float tail_w[TAIL_N];
-	bool tail_init = false;
+	rig::TailSim<TAIL_N> tail;
 	float flick_timer = 2.0f, flick = 0.0f;
 
 	// face
@@ -217,7 +217,6 @@ protected:
 };
 
 namespace catrig {
-float hash1(float x);
 // smooth rump(a) -> waist(b) -> chest(c), with the waist at `mid`
 float profile3(float s, float a, float b, float c, float mid);
 } // namespace catrig

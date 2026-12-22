@@ -335,9 +335,7 @@ void PythonRig::draw_leaves() {
 				p.push_back(b + dd * (l * u) - nn * (4.2f * std::sin(PI * u)));
 			}
 			safe_fill(this, p, (i + k) % 3 == 0 ? light : ((i + k) % 3 == 1 ? leaf : shade));
-			PackedVector2Array po = p;
-			po.push_back(p[0]);
-			draw_polyline(po, hex(0x22301a), 1.2f, true);
+			draw_closed(this, p, hex(0x22301a), 1.2f);
 		}
 		k++;
 	}

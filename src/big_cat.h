@@ -2,6 +2,8 @@
 
 #include <godot_cpp/classes/character_body2d.hpp>
 
+#include <cmath>
+
 namespace godot {
 
 class Baboon;
@@ -106,6 +108,30 @@ namespace cat {
 float damp_to(float v, float target, float dt, float rate = 10.0f);
 float smoothstep(float a, float b, float x);
 float approach(float v, float target, float step);
+
+// Where a looping list of timed steps (each with a `dur`) has got to.
+struct StepClock {
+	int i = 0;
+	float local = 0.0f, before = 0.0f; // time into the step, now and a frame ago
+	bool reached(float at) const { return local >= at && before < at; } // true once
+};
+template <typename S, int N>
+StepClock step_clock(const S (&steps)[N], float &t, float dt) {
+	float total = 0.0f, start = 0.0f;
+	for (const S &s : steps) {
+		total += s.dur;
+	}
+	const float prev = std::fmod(t, total);
+	t += dt;
+	const float now = std::fmod(t, total);
+	StepClock c;
+	while (c.i < N - 1 && now >= start + steps[c.i].dur) {
+		start += steps[c.i++].dur;
+	}
+	c.local = now - start;
+	c.before = prev - start;
+	return c;
+}
 } // namespace cat
 
 } // namespace godot

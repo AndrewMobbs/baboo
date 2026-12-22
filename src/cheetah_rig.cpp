@@ -8,7 +8,6 @@
 
 using namespace godot;
 using namespace godot::rig;
-using catrig::hash1;
 
 namespace {
 
@@ -32,11 +31,6 @@ const Color C_TONGUE = hex(0xc8716c);
 const Color C_TOOTH = hex(0xf5eedc);
 const Color C_EAR_BACK = hex(0x2a1c12);
 const Color C_EAR_IN = hex(0xeadbbd);
-
-// point in polygon, for keeping spots inside a shape
-bool inside(const PackedVector2Array &poly, Vector2 p) {
-	return poly.size() > 2 && Geometry2D::get_singleton()->is_point_in_polygon(p, poly);
-}
 
 } // namespace
 
@@ -132,7 +126,6 @@ CheetahRig::CheetahRig() {
 // They are laid out in body coordinates (along the spine, belly to back), so
 // they move with the body.
 void CheetahRig::draw_torso_coat(const PackedVector2Array &poly, const std::vector<Vector2> &top, const std::vector<Vector2> &bot) {
-	const int N = (int)top.size() - 1;
 	// Spots about their own width apart, so the gold shows between them.
 	const int cols = 16, rows = 6;
 	for (int a = 0; a < cols; a++) {
@@ -146,11 +139,7 @@ void CheetahRig::draw_torso_coat(const PackedVector2Array &poly, const std::vect
 			if (v < 0.2f && h > 0.5f) {
 				continue; // the belly is sparser
 			}
-			float fi = s * N;
-			int i0 = Math::min((int)fi, N - 1);
-			float w = fi - i0;
-			Vector2 tp = lerpv(top[i0], top[i0 + 1], w), bp = lerpv(bot[i0], bot[i0 + 1], w);
-			Vector2 p = lerpv(bp, tp, v);
+			Vector2 p = between(bot, top, s, v);
 			float r = (v < 0.25f ? 2.0f : 2.4f) + 0.8f * hash1(a * 5.9f + b * 2.3f);
 			r *= coat_keep(hash1(a * 2.7f + b * 41.3f));
 			if (r > 0.3f && inside(poly, p)) {
@@ -219,10 +208,7 @@ void CheetahRig::draw_tail_end(const PackedVector2Array &poly) {
 		q.push_back(p1 + n1 * w1);
 		q.push_back(p1 - n1 * w1);
 		q.push_back(p0 - n0 * w0);
-		TypedArray<PackedVector2Array> r = geo->intersect_polygons(q, poly);
-		for (int i = 0; i < r.size(); i++) {
-			safe_fill(this, (PackedVector2Array)r[i], col);
-		}
+		fill_clipped(this, q, poly, col);
 	};
 	// spots along the first half, alternating sides
 	for (int i = 0; i < 9; i++) {
@@ -246,9 +232,7 @@ void CheetahRig::draw_tail_end(const PackedVector2Array &poly) {
 				tip + tg * 5.0f - nn * 3.5f, tip - tg * 6.0f - nn * 4.5f }, 3);
 		draw_shape(tuft, C_WHITE, 1.6f);
 	}
-	PackedVector2Array closed = poly;
-	closed.push_back(poly[0]);
-	draw_polyline(closed, C_OUTLINE, 2.2f, true);
+	draw_closed(this, poly, C_OUTLINE, 2.2f);
 }
 
 // A slender neck from the shoulders to the small head, pale at the throat.
@@ -275,13 +259,10 @@ void CheetahRig::draw_front() {
 		th.push_back(b + dn * 18.0f + d * 6.0f);
 		th.push_back(b + dn * 3.0f + d * 6.0f);
 		th.push_back(a + dn * 9.0f + d * 8.0f);
-		TypedArray<PackedVector2Array> r = Geometry2D::get_singleton()->intersect_polygons(th, neck);
-		for (int i = 0; i < r.size(); i++) {
-			safe_fill(this, (PackedVector2Array)r[i], Color(C_CREAM, 1.0f - face));
-		}
+		fill_clipped(this, th, neck, Color(C_CREAM, 1.0f - face));
 	}
 	// (fewer as it shortens, so they don't crowd together)
-	const float len = (b - a).length() / Math::max(1.0f, (shoulder0 + Vector2(12.0f, 6.0f)).distance_to(head_pos + Vector2(-7.0f, 3.0f)));
+	const float len = (b - a).length() / Math::max(1.0f, (side_spine.shoulder + Vector2(12.0f, 6.0f)).distance_to(head_pos + Vector2(-7.0f, 3.0f)));
 	// spots over the nape and the side of the neck, none on the throat
 	for (int i = 0; i < 5; i++) {
 		for (int j = 0; j < 3; j++) {
@@ -307,13 +288,7 @@ void CheetahRig::draw_head() {
 	const float side_on = std::abs(yaw_head.c);
 	// starting to turn: the muzzle shortens, the skull keeps its width
 	auto P = [side_on](float x, float y) { return Vector2(x > 0.0f ? x * side_on : x, y); };
-	auto line = [&](std::initializer_list<Vector2> pts, const Color &c, float w) {
-		PackedVector2Array p;
-		for (const Vector2 &v : pts) {
-			p.push_back(v);
-		}
-		draw_polyline(p, c, w, true);
-	};
+	auto line = [this](std::initializer_list<Vector2> pts, const Color &c, float w) { stroke(this, pts, c, w); };
 	const Vector2 LIGHT(-2.0f, -6.0f);
 
 	// Head-local: +x forward, origin mid-cranium. Small and round: a short
@@ -337,11 +312,7 @@ void CheetahRig::draw_head() {
 		fill_graded(this, catmull_closed({ J(9, 11), J(15, 7), J(20, 6), J(25, 7.5f), J(27, 10.5f), J(21, 13), J(12, 13) }, 3), J(12, 9), C_MOUTH, J(23, 9), C_TONGUE);
 		Vector2 b = J(26.0f, 12.0f);
 		Vector2 u = rot(P(0, -1), jaw), r = rot(P(1, 0), jaw);
-		PackedVector2Array tooth;
-		tooth.push_back(b - r * 1.6f);
-		tooth.push_back(b + u * 5.0f);
-		tooth.push_back(b + r * 1.6f);
-		draw_shape(tooth, C_TOOTH, 1.0f);
+		draw_shape(tri(b - r * 1.6f, b + u * 5.0f, b + r * 1.6f), C_TOOTH, 1.0f);
 	}
 	// chin and lower jaw: white
 	PackedVector2Array chin = catmull_closed({ J(4, 8), J(16, 10), J(27, 9), J(30, 12), J(24, 16), J(12, 16), J(3, 12) }, 3);
@@ -373,11 +344,7 @@ void CheetahRig::draw_head() {
 		line({ P(32, 6), P(26, 8.5f), P(16, 9) }, C_OUTLINE, 1.7f); // closed mouth, black-lipped
 	} else {
 		// upper canine
-		PackedVector2Array tooth;
-		tooth.push_back(P(26, 7.5f));
-		tooth.push_back(P(27.5f, 7.5f + 6.0f * Math::min(1.0f, jaw * 2.5f)));
-		tooth.push_back(P(29, 7.5f));
-		draw_shape(tooth, C_TOOTH, 1.0f);
+		draw_shape(tri(P(26, 7.5f), P(27.5f, 7.5f + 6.0f * Math::min(1.0f, jaw * 2.5f)), P(29, 7.5f)), C_TOOTH, 1.0f);
 	}
 	// whiskers: short and white
 	for (int i = 0; i < 3; i++) {
@@ -403,9 +370,7 @@ void CheetahRig::draw_head() {
 			lp.push_back(Vector2(eye[i].x, Math::min(eye[i].y, lid_y(eye[i].x))));
 		}
 		safe_fill(this, lp, C_FUR);
-		PackedVector2Array ol = eye;
-		ol.push_back(eye[0]);
-		draw_polyline(ol, C_OUTLINE, 1.9f, true);
+		draw_closed(this, eye, C_OUTLINE, 1.9f);
 		// the tear mark: black, from the inner corner of the eye down the side
 		// of the muzzle to the corner of the mouth
 		line({ ec + P(4.5f, 0.5f), ec + P(7.5f, 6.0f), ec + P(9.0f, 12.0f), ec + P(8.5f, 19.5f) }, C_SPOT, 2.8f);

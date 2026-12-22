@@ -375,21 +375,7 @@ void Cheetah::step_showcase(float dt) {
 		{ 2.0f, 600.0f, false, 0, 0, 1, 0, false },   // 13 bolt
 		{ 1.2f, 0.0f, false, 0, 0, 0, 0, false },     // 14 stop
 	};
-	const int n = (int)(sizeof(steps) / sizeof(steps[0]));
-	float total = 0.0f;
-	for (const Step &s : steps) {
-		total += s.dur;
-	}
-	showcase_t += dt;
-	float tt = std::fmod(showcase_t, total), acc = 0.0f;
-	int i = 0;
-	for (i = 0; i < n - 1; i++) {
-		if (tt < acc + steps[i].dur) {
-			break;
-		}
-		acc += steps[i].dur;
-	}
-	const Step &s = steps[i];
+	const Step &s = steps[cat::step_clock(steps, showcase_t, dt).i];
 	want_speed = s.speed;
 	want_lie = s.lie;
 	crouch = s.crouch;

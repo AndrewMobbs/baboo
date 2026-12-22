@@ -73,29 +73,14 @@ void Lion::step_showcase(float dt) {
 		{ 1.6f, 0.0f, false },    // 11 stop
 		{ 2.0f, 115.0f, false },  // 12 walk
 	};
-	const int n = (int)(sizeof(steps) / sizeof(steps[0]));
-	float t0 = showcase_t;
-	showcase_t += dt;
-	float acc = 0.0f;
-	int i = 0;
-	float total = 0.0f;
-	for (const Step &s : steps) {
-		total += s.dur;
-	}
-	float tt = std::fmod(showcase_t, total), tp = std::fmod(t0, total);
-	for (i = 0; i < n; i++) {
-		if (tt < acc + steps[i].dur) {
-			break;
-		}
-		acc += steps[i].dur;
-	}
-	float local = tt - acc, local_prev = tp - acc;
+	const cat::StepClock at = cat::step_clock(steps, showcase_t, dt);
+	const int i = at.i;
 	want_speed = steps[i].speed;
 	want_lie = steps[i].lie;
-	if (i == 8 && local >= 2.4f && local_prev < 2.4f) {
+	if (i == 8 && at.reached(2.4f)) {
 		yawn();
 	}
-	if (i == 10 && local >= 1.3f && local_prev < 1.3f) {
+	if (i == 10 && at.reached(1.3f)) {
 		leap(620.0f, get_velocity().x);
 	}
 	showcase_step = i;

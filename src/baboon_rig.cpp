@@ -91,6 +91,13 @@ void DustFx::_draw() {
 // ---------------------------------------------------------------- BaboonRig
 
 void BaboonRig::_ready() {
+	tail.k = 900.0f;
+	tail.taper = 0.55f;
+	tail.zeta = 0.32f;
+	tail.whip = 0.012f;
+	tail.sway = 6.0f;
+	tail.sway_rate = 1.7f;
+	tail.sway_lag = 0.45f;
 	if (Engine::get_singleton()->is_editor_hint()) {
 		return;
 	}
@@ -634,31 +641,13 @@ void BaboonRig::update_tail(float dt) {
 		rest[i] = lerpf(rest[i], sit_deg[i] * PI / 180.0f, sit);
 	}
 
-	if (!tail_init) {
-		for (int i = 0; i < TAIL_N; i++) {
-			tail_a[i] = rest[i] + pitch;
-			tail_w[i] = 0.0f;
-		}
-		tail_init = true;
-	}
-
+	tail.start(rest, pitch);
 	Vector2 acc = accel_s;
 	acc.y += squash_v * 60.0f;
-	for (int i = 0; i < TAIL_N; i++) {
-		float target = (i == 0) ? rest[0] + pitch * 0.8f * (1.0f - sit) : tail_a[i - 1] + (rest[i] - rest[i - 1]);
-		float k = 900.0f * (1.0f - 0.55f * i / TAIL_N);
-		float c = 2.0f * std::sqrt(k) * 0.32f;
-		Vector2 dv = dir(tail_a[i]);
-		float torque = (acc.x * dv.y - acc.y * dv.x) * 0.012f * (0.4f + (float)i / TAIL_N);
-		float sway = std::sin(t * 1.7f - i * 0.45f) * 6.0f * (1.0f - amp * 0.7f);
-		tail_w[i] += (k * (target - tail_a[i]) - c * tail_w[i] + torque + sway) * dt;
-	}
-	for (int i = 0; i < TAIL_N; i++) {
-		tail_a[i] += tail_w[i] * dt;
-	}
+	tail.update(rest, pitch * 0.8f * (1.0f - sit), acc, 1.0f - amp * 0.7f, t, dt);
 	tail_pts[0] = tail_base;
 	for (int i = 0; i < TAIL_N; i++) {
-		tail_pts[i + 1] = tail_pts[i] + dir(tail_a[i]) * 6.2f;
+		tail_pts[i + 1] = tail_pts[i] + dir(tail.a[i]) * 6.2f;
 	}
 }
 
@@ -670,23 +659,13 @@ void BaboonRig::draw_shape(const PackedVector2Array &poly, const Color &fill, fl
 	}
 	safe_fill(this, poly, fill);
 	if (outline > 0.0f) {
-		PackedVector2Array closed = poly;
-		closed.push_back(poly[0]);
-		draw_polyline(closed, C_OUTLINE, outline, true);
+		draw_closed(this, poly, C_OUTLINE, outline);
 	}
 }
 
-Vector2 BaboonRig::spine_at(float s) const {
-	float u = 1.0f - s;
-	return hip * (u * u) + spine_ctrl * (2.0f * u * s) + shoulder * (s * s);
-}
+Vector2 BaboonRig::spine_at(float s) const { return Spine{ hip, spine_ctrl, shoulder }.at(s); }
 
-Vector2 BaboonRig::spine_normal(float s) const {
-	float u = 1.0f - s;
-	Vector2 tg = (spine_ctrl - hip) * (2.0f * u) + (shoulder - spine_ctrl) * (2.0f * s);
-	tg = tg.normalized();
-	return Vector2(tg.y, -tg.x);
-}
+Vector2 BaboonRig::spine_normal(float s) const { return Spine{ hip, spine_ctrl, shoulder }.normal(s); }
 
 static float profile(float s, float a, float b, float c) {
 	// smooth rump(a) -> waist(b) -> chest(c)
@@ -790,9 +769,7 @@ void BaboonRig::draw_torso() {
 		l.push_back(c - tg * 3.0f - spine_normal(s) * 4.0f);
 		draw_polyline(l, C_FUR_SHADE, 1.5f, true);
 	}
-	PackedVector2Array closed = poly;
-	closed.push_back(poly[0]);
-	draw_polyline(closed, C_OUTLINE, 2.2f, true);
+	draw_closed(this, poly, C_OUTLINE, 2.2f);
 }
 
 void BaboonRig::draw_leg(const Leg &leg) {
@@ -1015,9 +992,7 @@ void BaboonRig::draw_head() {
 	draw_polyline(poly({ P(28, -3.0f), P(34, -2.0f), P(39, -1.0f) }), C_SKIN_LIGHT, 1.0f, true);
 	// nose pad
 	safe_fill(this, smooth({ P(43.5f, -8.5f), P(47.5f, -7.5f), P(49, -3.0f), P(47, 1.0f), P(43.5f, 0.0f) }, 3), C_SKIN_FAR);
-	PackedVector2Array fc = face;
-	fc.push_back(face[0]);
-	draw_polyline(fc, C_OUTLINE, 2.0f, true);
+	draw_closed(this, face, C_OUTLINE, 2.0f);
 	// nostril
 	safe_fill(this, ellipse(P(47.0f, -1.8f), 1.8f, 1.3f, 0.5f, 10), C_PUPIL);
 	// pain grimace: the lips drawn back along the muzzle off clenched teeth, the
@@ -1175,9 +1150,7 @@ void BaboonRig::draw_neck() {
 	safe_fill(this, neckp, C_FUR);
 	draw_cel(neckp, C_FUR_SHADE, Vector2(-2.0f, -6.0f));
 	neck_inner = shrink(neckp, 3.0f);
-	PackedVector2Array c = neckp;
-	c.push_back(neckp[0]);
-	draw_polyline(c, C_OUTLINE, 2.0f, true);
+	draw_closed(this, neckp, C_OUTLINE, 2.0f);
 }
 
 void BaboonRig::_draw() {

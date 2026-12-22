@@ -1,5 +1,7 @@
 #pragma once
 
+#include "rig_util.h"
+
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 
@@ -99,9 +101,7 @@ private:
 
 	// tail
 	static const int TAIL_N = 13;
-	float tail_a[TAIL_N];
-	float tail_w[TAIL_N];
-	bool tail_init = false;
+	rig::TailSim<TAIL_N> tail;
 
 	// face
 	float blink_timer = 2.0f;
