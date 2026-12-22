@@ -1,4 +1,5 @@
 #include "water.h"
+#include "rig_util.h"
 
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/core/math.hpp>
@@ -111,7 +112,11 @@ void WaterFx::_process(double p_delta) {
 }
 
 void WaterFx::_draw() {
+	const Rect2 view = rig::view_rect(this, 120.0f);
 	for (const Span &s : spans) {
+		if (s.x1 < view.position.x || s.x0 > view.get_end().x) {
+			continue;
+		}
 		// wavy surface line
 		PackedVector2Array top;
 		const int n = Math::max(2, (int)std::ceil((s.x1 - s.x0) / STEP) + 1);

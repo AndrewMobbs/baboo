@@ -95,7 +95,7 @@ LeopardRig::LeopardRig() {
 
 // A rosette: a broken ring of black blotches round a darker tawny centre.
 void LeopardRig::rosette(Vector2 c, float r, float seed, const Color &ink) {
-	draw_circle(c, r * 0.72f, C_ROSE_IN, true, -1.0f, true);
+	spot(c, r * 0.72f, C_ROSE_IN);
 	const int n = 4 + (hash1(seed * 3.7f) > 0.5f ? 1 : 0);
 	const float a0 = hash1(seed * 1.9f) * TAU;
 	const int gap = (int)(hash1(seed * 5.3f) * n); // one blotch missing: the ring is open
@@ -151,10 +151,10 @@ void LeopardRig::draw_torso_coat(const PackedVector2Array &poly, const std::vect
 			if (v < 0.3f) {
 				// lower flank and belly: solid spots
 				if (h < 0.55f) {
-					draw_circle(p, 2.3f + 1.0f * h, C_SPOT, true, -1.0f, true);
+					spot(p, 2.3f + 1.0f * h, C_SPOT);
 				}
 			} else if (s < 0.1f || s > 0.92f) {
-				draw_circle(p, 2.6f + 0.8f * h, C_SPOT, true, -1.0f, true); // rump and shoulder: smaller, solid
+				spot(p, 2.6f + 0.8f * h, C_SPOT); // rump and shoulder: smaller, solid
 			} else {
 				rosette(p, 6.2f + 1.4f * h, a * 13.0f + b * 3.0f, C_SPOT);
 			}
@@ -165,7 +165,7 @@ void LeopardRig::draw_torso_coat(const PackedVector2Array &poly, const std::vect
 		float s = (i + 0.3f * hash1(i * 4.3f)) / 12.0f;
 		Vector2 p = at(s, 0.93f);
 		if (inside(poly, p)) {
-			draw_circle(p, 1.9f, C_SPOT, true, -1.0f, true);
+			spot(p, 1.9f, C_SPOT);
 		}
 	}
 }
@@ -196,7 +196,7 @@ void LeopardRig::draw_leg_coat(const Leg &leg, const PackedVector2Array &limb) {
 				Vector2 p = sg.a + dir * u + nr * ((j + (hash1(k * 9.7f) - 0.5f) * 0.5f) * step * 0.85f);
 				if (inside(limb, p) && inside(limb, p + nr * 3.5f) && inside(limb, p - nr * 3.5f)) {
 					float r = sg.r * (1.0f - 0.25f * u / len) * (0.8f + 0.4f * hash1(k * 1.3f));
-					draw_circle(p, r, c, true, -1.0f, true);
+					spot(p, r, c);
 				}
 			}
 		}
@@ -251,7 +251,7 @@ void LeopardRig::draw_tail_end(const PackedVector2Array &poly) {
 		float side = (i % 2) ? 1.0f : -1.0f;
 		Vector2 q = p + nn * side * width(f) * 0.35f;
 		if (inside(poly, q)) {
-			draw_circle(q, 2.9f - 0.08f * i, C_SPOT, true, -1.0f, true);
+			spot(q, 2.9f - 0.08f * i, C_SPOT);
 		}
 	}
 	// black over the top of the tip
@@ -307,7 +307,7 @@ void LeopardRig::draw_front() {
 			float u = 0.04f + (i + ((j & 1) ? 0.5f : 0.0f) + (h - 0.5f) * 0.4f) * 0.13f;
 			Vector2 p = lerpv(a, b, u) - dn * (21.0f - j * 8.0f + (h - 0.5f) * 3.0f);
 			if (u < 0.95f && inside(neck, p)) {
-				draw_circle(p, 2.0f + 0.8f * h, C_SPOT, true, -1.0f, true);
+				spot(p, 2.0f + 0.8f * h, C_SPOT);
 			}
 		}
 	}
@@ -370,12 +370,12 @@ void LeopardRig::draw_head() {
 	const Vector2 fs[] = { P(-3, -18), P(3, -21), P(9, -19), P(-9, -13), P(-2, -12), P(4, -15), P(-14, -6), P(-7, -5), P(-15, 3),
 		P(-8, 4), P(-1, 3), P(15, -18) };
 	for (int i = 0; i < 12; i++) {
-		draw_circle(fs[i], 1.4f + 0.6f * hash1(i * 7.1f), C_SPOT, true, -1.0f, true);
+		spot(fs[i], 1.4f + 0.6f * hash1(i * 7.1f), C_SPOT);
 	}
 	// whisker-pad dots
 	for (int r = 0; r < 2; r++) {
 		for (int c = 0; c < 4; c++) {
-			draw_circle(P(24.0f + c * 3.5f, 0.5f + r * 3.0f + c * 0.3f), 0.8f, C_SPOT, true, -1.0f, true);
+			spot(P(24.0f + c * 3.5f, 0.5f + r * 3.0f + c * 0.3f), 0.8f, C_SPOT);
 		}
 	}
 	draw_outline_masked(this, face, {}, 2.0f, C_OUTLINE);
@@ -404,8 +404,8 @@ void LeopardRig::draw_head() {
 		PackedVector2Array eye = catmull_closed({ ec + P(-5.0f, 0.0f), ec + P(-0.5f, -3.4f), ec + P(5.0f, -0.6f), ec + P(0.5f, 2.6f) }, 5);
 		safe_fill(this, eye, C_IRIS);
 		Vector2 ic = ec + eye_look * 0.5f + P(1.6f, 0.4f);
-		draw_circle(ic, 1.8f, C_PUPIL, true, -1.0f, true);
-		draw_circle(ic + P(0.8f, -0.8f), 0.65f, Color(1, 1, 1, 0.9f), true, -1.0f, true);
+		spot(ic, 1.8f, C_PUPIL);
+		spot(ic + P(0.8f, -0.8f), 0.65f, Color(1, 1, 1, 0.9f));
 		float lid = Math::clamp(0.25f + (blink > 0 ? std::sin(blink * PI) : 0.0f) * 0.9f + yawn * 0.9f + lie * 0.15f + snarl * 0.25f
 						- look_up * 0.15f + fear * 0.1f,
 				0.0f, 1.0f);

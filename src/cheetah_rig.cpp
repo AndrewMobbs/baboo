@@ -118,7 +118,7 @@ void CheetahRig::draw_torso_coat(const PackedVector2Array &poly, const std::vect
 			Vector2 p = lerpv(bp, tp, v);
 			float r = (v < 0.25f ? 2.0f : 2.4f) + 0.8f * hash1(a * 5.9f + b * 2.3f);
 			if (inside(poly, p)) {
-				draw_circle(p, r, C_SPOT, true, -1.0f, true);
+				spot(p, r, C_SPOT);
 			}
 		}
 	}
@@ -153,7 +153,7 @@ void CheetahRig::draw_leg_coat(const Leg &leg, const PackedVector2Array &limb) {
 				// stay off the edge so the outline isn't nibbled
 				if (inside(limb, p) && inside(limb, p + nr * 3.0f) && inside(limb, p - nr * 3.0f)) {
 					float r = sg.r * (1.0f - 0.25f * u / len) * (0.85f + 0.3f * hash1(k * 1.3f));
-					draw_circle(p, r, c, true, -1.0f, true);
+					spot(p, r, c);
 				}
 			}
 		}
@@ -193,7 +193,7 @@ void CheetahRig::draw_tail_end(const PackedVector2Array &poly) {
 		float f = 0.06f + i * 0.055f;
 		auto [p, tg] = at(f);
 		Vector2 nn(-tg.y, tg.x);
-		draw_circle(p + nn * ((i % 2) ? 2.0f : -2.0f), 2.4f, C_SPOT, true, -1.0f, true);
+		spot(p + nn * ((i % 2) ? 2.0f : -2.0f), 2.4f, C_SPOT);
 	}
 	// rings, closer together toward the end
 	const float rings[][2] = { { 0.58f, 0.63f }, { 0.69f, 0.74f }, { 0.78f, 0.83f }, { 0.86f, 0.905f } };
@@ -249,7 +249,7 @@ void CheetahRig::draw_front() {
 			float u = 0.08f + (i + ((j & 1) ? 0.5f : 0.0f) + (h - 0.5f) * 0.4f) * 0.17f;
 			Vector2 p = lerpv(a, b, u) - dn * (13.0f - j * 7.0f + (h - 0.5f) * 3.0f);
 			if (u < 0.95f && inside(neck, p)) {
-				draw_circle(p, 1.9f + 0.6f * h, C_SPOT, true, -1.0f, true);
+				spot(p, 1.9f + 0.6f * h, C_SPOT);
 			}
 		}
 	}
@@ -310,11 +310,11 @@ void CheetahRig::draw_head() {
 	// forehead spots: small, closely set
 	const Vector2 fs[] = { P(-2, -15), P(4, -18), P(-8, -10), P(0, -9), P(-12, -2), P(-5, -3), P(7, -16), P(-10, 4), P(-3, 3) };
 	for (int i = 0; i < 9; i++) {
-		draw_circle(fs[i], 1.5f + 0.5f * hash1(i * 7.1f), C_SPOT, true, -1.0f, true);
+		spot(fs[i], 1.5f + 0.5f * hash1(i * 7.1f), C_SPOT);
 	}
 	// whisker spots
 	for (int c = 0; c < 3; c++) {
-		draw_circle(P(25.0f + c * 3.0f, 1.0f + c * 0.6f), 0.7f, C_FUR_SHADE, true, -1.0f, true);
+		spot(P(25.0f + c * 3.0f, 1.0f + c * 0.6f), 0.7f, C_FUR_SHADE);
 	}
 	draw_outline_masked(this, face, {}, 2.0f, C_OUTLINE);
 	// nose: small and dark at the tip of the muzzle
@@ -343,8 +343,8 @@ void CheetahRig::draw_head() {
 		PackedVector2Array eye = catmull_closed({ ec + P(-5.0f, 0.0f), ec + P(-0.5f, -3.6f), ec + P(5.0f, -0.5f), ec + P(0.5f, 2.8f) }, 5);
 		safe_fill(this, eye, C_IRIS);
 		Vector2 ic = ec + eye_look * 0.5f + P(1.6f, 0.4f);
-		draw_circle(ic, 1.9f, C_PUPIL, true, -1.0f, true);
-		draw_circle(ic + P(0.8f, -0.8f), 0.65f, Color(1, 1, 1, 0.9f), true, -1.0f, true);
+		spot(ic, 1.9f, C_PUPIL);
+		spot(ic + P(0.8f, -0.8f), 0.65f, Color(1, 1, 1, 0.9f));
 		float lid = Math::clamp(0.18f + (blink > 0 ? std::sin(blink * PI) : 0.0f) * 0.9f + yawn * 0.9f + lie * 0.1f + snarl * 0.25f
 						- look_up * 0.15f + fear * 0.1f,
 				0.0f, 1.0f);

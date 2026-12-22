@@ -33,6 +33,9 @@ inline Vector2 lerpv(Vector2 a, Vector2 b, float w) { return a + (b - a) * w; }
 // Frame-rate independent exponential approach.
 inline float damp(float cur, float target, float rate, float dt) { return lerpf(cur, target, 1.0f - std::exp(-rate * dt)); }
 inline float fract(float x) { return x - std::floor(x); }
+// The part of the world on screen, and `margin` around it. Art that's redrawn
+// every frame skips what's outside: building it is most of a frame's time.
+Rect2 view_rect(const CanvasItem *ci, float margin);
 inline Vector2 dir(float a) { return Vector2(std::cos(a), std::sin(a)); }
 inline Vector2 rot(Vector2 v, float a) {
 	float c = std::cos(a), s = std::sin(a);

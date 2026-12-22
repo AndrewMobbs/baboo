@@ -1,9 +1,12 @@
 #include "fruit.h"
 #include "baboon.h"
 #include "baboon_rig.h"
+#include "canvas_mesh.h"
+#include "rig_util.h"
 
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/font.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/theme_db.hpp>
 #include <godot_cpp/core/math.hpp>
 
@@ -33,10 +36,20 @@ const FruitLook LOOKS[4] = {
 	{ hex(0xcf8d4c), hex(0x9c6230), hex(0xf6cf96) }, // tamarind pods: cinnamon
 };
 
-void round_fruit(CanvasItem *ci, Vector2 c, float r, const FruitLook &L) {
-	ci->draw_circle(c, r, L.shade, true, -1.0f, true);
-	ci->draw_circle(c + Vector2(-0.18f, -0.22f) * r, r * 0.78f, L.fill, true, -1.0f, true);
-	ci->draw_circle(c + Vector2(-0.38f, -0.42f) * r, r * 0.26f, L.light, true, -1.0f, true);
+void round_fruit(CanvasMesh &m, Vector2 c, float r, const FruitLook &L) {
+	m.circle(c, r, L.shade);
+	m.circle(c + Vector2(-0.18f, -0.22f) * r, r * 0.78f, L.fill);
+	m.circle(c + Vector2(-0.38f, -0.42f) * r, r * 0.26f, L.light);
+}
+
+PackedVector2Array star_points(Vector2 c, float r) {
+	PackedVector2Array p;
+	for (int i = 0; i < 8; i++) {
+		float a = PI * 0.25f * i;
+		float rr = (i % 2 == 0) ? r : r * 0.3f;
+		p.push_back(c + Vector2(std::cos(a), std::sin(a)) * rr);
+	}
+	return p;
 }
 
 void star(CanvasItem *ci, Vector2 c, float r, Color col) {
@@ -46,24 +59,27 @@ void star(CanvasItem *ci, Vector2 c, float r, Color col) {
 		}
 		return;
 	}
-	PackedVector2Array p;
-	for (int i = 0; i < 8; i++) {
-		float a = PI * 0.25f * i;
-		float rr = (i % 2 == 0) ? r : r * 0.3f;
-		p.push_back(c + Vector2(std::cos(a), std::sin(a)) * rr);
-	}
-	ci->draw_colored_polygon(p, col);
+	ci->draw_colored_polygon(star_points(c, r), col);
 }
 
 } // namespace
 
-void FruitSet::draw_prize(CanvasItem *ci, Vector2 c, int kind, float s, float glow) {
-	kind = Math::clamp(kind, 0, 3);
-	const FruitLook &L = LOOKS[kind];
+void FruitSet::draw_prize(CanvasItem *ci, Vector2 c, int kind, float s, float glow) const {
+	const Transform2D at(0.0f, Vector2(s, s), 0.0f, c);
 	if (glow > 0.0f) {
-		ci->draw_circle(c, 38.0f * s, Color(1.0f, 0.93f, 0.55f, 0.10f * glow), true, -1.0f, true);
-		ci->draw_circle(c, 27.0f * s, Color(1.0f, 0.95f, 0.65f, 0.22f * glow), true, -1.0f, true);
+		ci->draw_mesh(glow_mesh, Ref<Texture2D>(), at, Color(1.0f, 1.0f, 1.0f, glow));
 	}
+	ci->draw_mesh(prize_mesh[Math::clamp(kind, 0, 3)], Ref<Texture2D>(), at);
+}
+
+namespace {
+
+// One prize of `kind`, centred on the origin.
+Ref<ArrayMesh> paint_prize(int kind) {
+	CanvasMesh m;
+	const Vector2 c;
+	const float s = 1.0f;
+	const FruitLook &L = LOOKS[kind];
 	if (kind == TREE_TAMARIND) {
 		// two beaded, gently curved pods hanging from a stalk
 		for (int pod = 0; pod < 2; pod++) {
@@ -75,14 +91,14 @@ void FruitSet::draw_prize(CanvasItem *ci, Vector2 c, int kind, float s, float gl
 				beads.push_back(c + Vector2(sx + bend * 22.0f * u * u, -14.0f + 30.0f * u) * s);
 			}
 			for (const Vector2 &b : beads) {
-				ci->draw_circle(b, 7.6f * s, C_OUTLINE, true, -1.0f, true);
+				m.circle(b, 7.6f * s, C_OUTLINE);
 			}
 			for (const Vector2 &b : beads) {
-				round_fruit(ci, b, 5.6f * s, L);
+				round_fruit(m, b, 5.6f * s, L);
 			}
 		}
-		ci->draw_line(c + Vector2(-6.0f, -18.0f) * s, c + Vector2(7.0f, -18.0f) * s, C_OUTLINE, 2.5f * s, true);
-		return;
+		m.line(PackedVector2Array({ c + Vector2(-6.0f, -18.0f) * s, c + Vector2(7.0f, -18.0f) * s }), C_OUTLINE, 2.5f * s);
+		return m.build();
 	}
 	Vector2 pts[4];
 	int n;
@@ -103,23 +119,33 @@ void FruitSet::draw_prize(CanvasItem *ci, Vector2 c, int kind, float s, float gl
 	}
 	// stalks
 	for (int i = 0; i < n; i++) {
-		ci->draw_line(c + Vector2(0.0f, -17.0f) * s, c + pts[i] * s, C_OUTLINE, 2.2f * s, true);
+		m.line(PackedVector2Array({ c + Vector2(0.0f, -17.0f) * s, c + pts[i] * s }), C_OUTLINE, 2.2f * s);
 	}
 	for (int i = 0; i < n; i++) {
-		ci->draw_circle(c + pts[i] * s, (r + 2.6f) * s, C_OUTLINE, true, -1.0f, true);
+		m.circle(c + pts[i] * s, (r + 2.6f) * s, C_OUTLINE);
 	}
 	for (int i = 0; i < n; i++) {
-		round_fruit(ci, c + pts[i] * s, r * s, L);
+		round_fruit(m, c + pts[i] * s, r * s, L);
 		if (kind == TREE_JACKALBERRY) { // green four-lobed calyx cap
-			star(ci, c + (pts[i] + Vector2(0.0f, -r * 0.8f)) * s, 5.0f * s, hex(0x4f6e2a));
+			m.polygon(star_points(c + (pts[i] + Vector2(0.0f, -r * 0.8f)) * s, 5.0f * s), hex(0x4f6e2a));
 		} else { // the fig's "eye"
-			ci->draw_circle(c + (pts[i] + Vector2(0.5f, r * 0.62f)) * s, 1.3f * s, L.shade.darkened(0.3f), true, -1.0f, true);
+			m.circle(c + (pts[i] + Vector2(0.5f, r * 0.62f)) * s, 1.3f * s, L.shade.darkened(0.3f));
 		}
 	}
+	return m.build();
 }
+
+} // namespace
 
 void FruitSet::setup(const std::vector<FruitSpot> &p_spots, Baboon *p_player) {
 	player = p_player;
+	for (int k = 0; k < 4; k++) {
+		prize_mesh[k] = paint_prize(k);
+	}
+	CanvasMesh g;
+	g.circle(Vector2(), 38.0f, Color(1.0f, 0.93f, 0.55f, 0.10f));
+	g.circle(Vector2(), 27.0f, Color(1.0f, 0.95f, 0.65f, 0.22f));
+	glow_mesh = g.build();
 	items.clear();
 	for (size_t i = 0; i < p_spots.size(); i++) {
 		Item it;
@@ -204,7 +230,11 @@ void FruitSet::_process(double p_delta) {
 }
 
 void FruitSet::_draw() {
+	const Rect2 view = rig::view_rect(this, 120.0f);
 	for (const Item &it : items) {
+		if (!view.has_point(it.pos)) {
+			continue;
+		}
 		if (it.taken) {
 			if (it.taken_t < 0.25f) { // pop: swell, fade, and a ring
 				float k = it.taken_t / 0.25f;
@@ -294,7 +324,7 @@ void Hud::_draw() {
 
 	// fruit count
 	float s = 1.25f + 0.35f * bump;
-	FruitSet::draw_prize(this, Vector2(x + 24.0f, y - 6.0f), TREE_SYCAMORE_FIG, s, 0.6f);
+	fruit->draw_prize(this, Vector2(x + 24.0f, y - 6.0f), TREE_SYCAMORE_FIG, s, 0.6f);
 	String txt = vformat("%d / %d", fruit->get_collected(), fruit->get_total());
 	draw_string_outline(font, Vector2(x + 62.0f, y + 6.0f), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 8, Color(0.1f, 0.07f, 0.03f, 0.85f));
 	draw_string(font, Vector2(x + 62.0f, y + 6.0f), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1.0f, 0.97f, 0.88f));

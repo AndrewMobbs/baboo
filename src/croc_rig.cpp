@@ -139,7 +139,9 @@ void CrocRig::_process(double p_delta) {
 		mat->set_shader_parameter("surface_y", body->surface());
 	}
 	tuck = 1.0f; // legs folded flat along the body: nothing dangles into view
-	queue_redraw();
+	if (rig::view_rect(this, 600.0f).has_point(body->get_global_position())) {
+		queue_redraw();
+	}
 }
 
 void CrocRig::draw_leg(Vector2 root, bool fore, bool far_side) {

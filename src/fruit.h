@@ -1,5 +1,6 @@
 #pragma once
 
+#include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/node2d.hpp>
 
 #include <vector>
@@ -31,7 +32,7 @@ public:
 	void debug_take_all_but(int keep);
 
 	// Draw one prize of `kind` centred at c (also used for the HUD icon).
-	static void draw_prize(CanvasItem *ci, Vector2 c, int kind, float scale, float glow);
+	void draw_prize(CanvasItem *ci, Vector2 c, int kind, float scale, float glow) const;
 
 	void _process(double p_delta) override;
 	void _draw() override;
@@ -53,6 +54,7 @@ private:
 		Color c;
 	};
 	std::vector<Item> items;
+	Ref<ArrayMesh> prize_mesh[4], glow_mesh; // painted once; drawn for every prize
 	std::vector<Spark> sparks;
 	Baboon *player = nullptr;
 	int collected = 0;

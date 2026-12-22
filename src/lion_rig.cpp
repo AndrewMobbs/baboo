@@ -250,7 +250,7 @@ void LionRig::draw_head() {
 	// whisker spots and whiskers
 	for (int r = 0; r < 3; r++) {
 		for (int c = 0; c < 4; c++) {
-			draw_circle(P(44.0f + c * 4.2f + r * 1.5f, 1.0f + r * 3.4f), 0.95f, C_FUR_SHADE, true, -1.0f, true);
+			spot(P(44.0f + c * 4.2f + r * 1.5f, 1.0f + r * 3.4f), 0.95f, C_FUR_SHADE);
 		}
 	}
 	for (int i = 0; i < 4; i++) {
@@ -288,8 +288,8 @@ void LionRig::draw_head() {
 		safe_fill(this, eye, C_IRIS);
 		// pupil forward and clear of the lid: looking ahead, not up
 		Vector2 ic = ec + eye_look * 0.6f + P(2.4f, 1.3f);
-		draw_circle(ic, 2.5f, C_PUPIL, true, -1.0f, true);
-		draw_circle(ic + P(1.1f, -1.0f), 0.85f, Color(1, 1, 1, 0.9f), true, -1.0f, true);
+		spot(ic, 2.5f, C_PUPIL);
+		spot(ic + P(1.1f, -1.0f), 0.85f, Color(1, 1, 1, 0.9f));
 		float lid = Math::clamp(0.32f + (blink > 0 ? std::sin(blink * PI) : 0.0f) * 0.9f + yawn * 0.9f + lie * 0.12f + snarl * 0.2f - look_up * 0.2f, 0.0f, 1.0f);
 		// the lid line follows the eye's slant
 		float l0 = ec.y - 4.8f + lid * 8.4f;

@@ -7,6 +7,11 @@
 namespace godot {
 namespace rig {
 
+Rect2 view_rect(const CanvasItem *ci, float margin) {
+	return ci->get_viewport_transform().affine_inverse().xform(ci->get_viewport_rect()).grow(margin);
+}
+
+
 void ik(Vector2 root, Vector2 target, float l1, float l2, float bend, Vector2 &joint, Vector2 &end) {
 	Vector2 d = target - root;
 	float dist = d.length();

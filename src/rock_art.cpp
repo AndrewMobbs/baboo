@@ -1,7 +1,9 @@
 #include "rock_art.h"
+#include "canvas_mesh.h"
 
 #include <godot_cpp/classes/geometry2d.hpp>
 #include <godot_cpp/classes/random_number_generator.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/core/math.hpp>
 
 #include <algorithm>
@@ -352,6 +354,7 @@ void RockArt::paint(const Block &b, const std::vector<Block> &layer, const Palet
 
 void RockArt::build(const std::vector<std::string> &p_rows, int T, int p_forest_col, uint32_t p_seed) {
 	shapes.clear();
+	art.clear();
 	plants.clear();
 	Geometry2D *geo = Geometry2D::get_singleton();
 	const int H = (int)p_rows.size();
@@ -756,21 +759,31 @@ void RockArt::build(const std::vector<std::string> &p_rows, int T, int p_forest_
 			}
 		}
 	}
+	bake();
 	queue_redraw();
 }
 
-void RockArt::_draw() {
+// All the shapes into one mesh.
+void RockArt::bake() {
+	CanvasMesh m;
 	for (const Shape &s : shapes) {
 		if (s.pts.size() == 1) {
-			draw_circle(s.pts[0], s.width, s.color);
+			m.circle(s.pts[0], s.width, s.color, false);
 		} else if (s.width <= 0.0f) {
-			draw_colored_polygon(s.pts, s.color);
-		} else if (s.closed) {
-			PackedVector2Array c = s.pts;
-			c.push_back(s.pts[0]);
-			draw_polyline(c, s.color, s.width, true);
+			m.polygon(s.pts, s.color);
 		} else {
-			draw_polyline(s.pts, s.color, s.width, true);
+			m.line(s.pts, s.color, s.width, s.closed);
 		}
+	}
+	shapes.clear();
+	const Ref<ArrayMesh> mesh = m.build();
+	if (mesh.is_valid()) {
+		art.push_back(mesh);
+	}
+}
+
+void RockArt::_draw() {
+	for (const Ref<ArrayMesh> &a : art) {
+		draw_mesh(a, Ref<Texture2D>());
 	}
 }

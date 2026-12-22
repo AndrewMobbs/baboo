@@ -74,7 +74,9 @@ void PythonRig::_process(double p_delta) {
 	}
 	t += (float)p_delta;
 	set_scale(Vector2((float)body->facing, 1.0f));
-	queue_redraw();
+	if (rig::view_rect(this, 600.0f).has_point(body->get_global_position())) {
+		queue_redraw();
+	}
 }
 
 // ---------------------------------------------------------------- the tube

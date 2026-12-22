@@ -1,5 +1,6 @@
 #pragma once
 
+#include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 
@@ -68,7 +69,9 @@ private:
 	struct Palette {
 		Color base, warm, cool, shade, light, joint, lichen1, lichen2, lichen3;
 	};
-	std::vector<Shape> shapes;
+	std::vector<Shape> shapes; // while building
+	std::vector<Ref<ArrayMesh>> art;
+	void bake();
 	std::vector<Plant> plants;
 
 	void paint(const Block &p_block, const std::vector<Block> &p_layer, const Palette &p_pal, RandomNumberGenerator *p_rng);

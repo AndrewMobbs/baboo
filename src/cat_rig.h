@@ -1,5 +1,6 @@
 #pragma once
 
+#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 
@@ -151,6 +152,8 @@ protected:
 	Vector2 spine_normal(float s) const;
 	Transform2D head_xform() const;
 
+	void spot(Vector2 p_c, float p_r, const Color &p_color);
+	Ref<ImageTexture> dot; // (spot)
 	void draw_shape(const PackedVector2Array &poly, const Color &fill, float outline = 2.2f);
 	void draw_leg(const Leg &leg);
 	void draw_torso();

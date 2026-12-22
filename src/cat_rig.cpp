@@ -4,6 +4,7 @@
 #include "rig_util.h"
 
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/geometry2d.hpp>
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
@@ -51,7 +52,9 @@ void CatRig::_process(double p_delta) {
 	t += dt;
 	update_pose(dt);
 	update_tail(dt);
-	queue_redraw();
+	if (rig::view_rect(this, 600.0f).has_point(body->get_global_position())) {
+		queue_redraw();
+	}
 }
 
 void CatRig::update_pose(float dt) {
@@ -430,6 +433,25 @@ Vector2 CatRig::spine_normal(float s) const {
 
 Transform2D CatRig::head_xform() const {
 	return Transform2D(head_ang, head_pos);
+}
+
+// A soft-edged dot. The coats have hundreds, so they're all one small texture:
+// the renderer batches those, where circles are a draw call or two each.
+void CatRig::spot(Vector2 p_c, float p_r, const Color &p_color) {
+	constexpr int N = 16;
+	constexpr float R = 7.0f;
+	if (dot.is_null()) {
+		Ref<Image> img = Image::create_empty(N, N, false, Image::FORMAT_RGBA8);
+		for (int y = 0; y < N; y++) {
+			for (int x = 0; x < N; x++) {
+				const float d = Vector2(x + 0.5f - N * 0.5f, y + 0.5f - N * 0.5f).length();
+				img->set_pixel(x, y, Color(1.0f, 1.0f, 1.0f, Math::clamp(R + 0.5f - d, 0.0f, 1.0f)));
+			}
+		}
+		dot = ImageTexture::create_from_image(img);
+	}
+	const float half = p_r * N * 0.5f / R;
+	draw_texture_rect(dot, Rect2(p_c - Vector2(half, half), Vector2(half, half) * 2.0f), false, p_color);
 }
 
 void CatRig::draw_shape(const PackedVector2Array &poly, const Color &fill, float outline) {

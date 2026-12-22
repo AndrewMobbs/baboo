@@ -1,5 +1,6 @@
 #pragma once
 
+#include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/classes/random_number_generator.hpp>
 
@@ -68,6 +69,9 @@ private:
 		Vector2 p;
 		float ang, len;
 	};
+
+	Ref<ArrayMesh> art; // all of it, painted once
+	void paint();
 
 	int species = 0;
 	Ref<RandomNumberGenerator> rng;

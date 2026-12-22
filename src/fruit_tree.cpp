@@ -1,6 +1,8 @@
 #include "fruit_tree.h"
+#include "canvas_mesh.h"
 
 #include <godot_cpp/classes/geometry2d.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 
@@ -12,20 +14,20 @@ namespace {
 
 // Curved limbs can self-intersect, which the renderer can't triangulate: clean
 // such outlines up into simple polygons (Clipper) before drawing.
-void fill_poly(CanvasItem *ci, const PackedVector2Array &p, Color c) {
+void fill_poly(CanvasMesh &m, const PackedVector2Array &p, Color c) {
 	if (p.size() < 3) {
 		return;
 	}
 	Geometry2D *g = Geometry2D::get_singleton();
 	if (!g->triangulate_polygon(p).is_empty()) {
-		ci->draw_colored_polygon(p, c);
+		m.polygon(p, c);
 		return;
 	}
 	TypedArray<PackedVector2Array> parts = g->offset_polygon(p, 0.01f);
 	for (int i = 0; i < parts.size(); i++) {
 		PackedVector2Array q = parts[i];
 		if (!g->triangulate_polygon(q).is_empty()) { // skips hole outlines too
-			ci->draw_colored_polygon(q, c);
+			m.polygon(q, c);
 		}
 	}
 }
@@ -458,10 +460,18 @@ void FruitTree::generate(int p_species, int64_t p_seed, int p_index) {
 			}
 		}
 	}
+	paint();
 	queue_redraw();
 }
 
 void FruitTree::_draw() {
+	if (art.is_valid()) {
+		draw_mesh(art, Ref<Texture2D>());
+	}
+}
+
+void FruitTree::paint() {
+	CanvasMesh m;
 	const Style &S = STYLES[species];
 	const Color bark = hex(S.bark), bark_shade = hex(S.bark_shade), bark_line = hex(S.bark_line);
 	const Color leaf = hex(S.leaf), leaf_shade = hex(S.leaf_shade), leaf_light = hex(S.leaf_light);
@@ -469,29 +479,29 @@ void FruitTree::_draw() {
 
 	// --- canopy (behind the wood): outline, shade, lit, highlights ---
 	for (const Blob &b : canopy) {
-		draw_circle(b.c, b.r + 3.0f, C_OUTLINE, true, -1.0f, true);
+		m.circle(b.c, b.r + 3.0f, C_OUTLINE);
 	}
 	for (const Leaf &l : leaves) {
 		PackedVector2Array lp = leaf_poly(l.p, l.ang, l.len + 3.0f, l.len * leaf_w + 2.5f);
 		if (fillable(lp)) {
-			fill_poly(this, lp, C_OUTLINE);
+			fill_poly(m, lp, C_OUTLINE);
 		}
 	}
 	for (const Blob &b : canopy) {
-		draw_circle(b.c, b.r, leaf_shade, true, -1.0f, true);
+		m.circle(b.c, b.r, leaf_shade);
 	}
 	for (const Leaf &l : leaves) {
 		PackedVector2Array lp = leaf_poly(l.p, l.ang, l.len, l.len * leaf_w);
 		if (fillable(lp)) {
-			fill_poly(this, lp, l.ang < -PI * 0.5f || l.ang > PI * 0.5f ? leaf : leaf_shade);
+			fill_poly(m, lp, l.ang < -PI * 0.5f || l.ang > PI * 0.5f ? leaf : leaf_shade);
 		}
 	}
 	for (const Blob &b : canopy) {
-		draw_circle(b.c + Vector2(-0.16f, -0.2f) * b.r, b.r * 0.8f, leaf, true, -1.0f, true);
+		m.circle(b.c + Vector2(-0.16f, -0.2f) * b.r, b.r * 0.8f, leaf);
 	}
 	for (size_t i = 0; i < canopy.size(); i += 3) {
 		const Blob &b = canopy[i];
-		draw_circle(b.c + Vector2(-0.3f, -0.38f) * b.r, b.r * 0.34f, leaf_light, true, -1.0f, true);
+		m.circle(b.c + Vector2(-0.3f, -0.38f) * b.r, b.r * 0.34f, leaf_light);
 	}
 
 	// --- wood: outlines first so joints merge, then fills ---
@@ -503,12 +513,12 @@ void FruitTree::_draw() {
 	for (const PackedVector2Array &p : wood) {
 		PackedVector2Array g = grow_poly(p, 2.6f);
 		if (fillable(g)) {
-			fill_poly(this, g, C_OUTLINE);
+			fill_poly(m, g, C_OUTLINE);
 		}
 	}
 	for (const PackedVector2Array &p : wood) {
 		if (fillable(p)) {
-			fill_poly(this, p, bark);
+			fill_poly(m, p, bark);
 		}
 	}
 	// shading: underside of limbs, right flank of the trunk
@@ -522,7 +532,7 @@ void FruitTree::_draw() {
 		s.wb *= 0.58f;
 		PackedVector2Array sp = limb_poly(s, 0.0f);
 		if (fillable(sp)) {
-			fill_poly(this, sp, bark_shade);
+			fill_poly(m, sp, bark_shade);
 		}
 	}
 	{
@@ -539,11 +549,11 @@ void FruitTree::_draw() {
 			sh.push_back(Vector2(trunk_hw(t) + 2.5f * std::sin(t * 8.0f + wobble_b), y));
 		}
 		if (fillable(sh)) {
-			fill_poly(this, sh, bark_shade);
+			fill_poly(m, sh, bark_shade);
 		}
 	}
 	for (const PackedVector2Array &l : bark_lines) {
-		draw_polyline(l, bark_line, 1.8f, true);
+		m.line(l, bark_line, 1.8f);
 	}
 	// walkable tops catch the light: makes the boughs read as paths
 	const Vector2 o = get_position();
@@ -552,15 +562,16 @@ void FruitTree::_draw() {
 		PackedVector2Array l;
 		l.push_back(Vector2(p.x0 - o.x + 4.0f, p.y - o.y + 2.5f));
 		l.push_back(Vector2(p.x1 - o.x - 4.0f, p.y - o.y + 2.5f));
-		draw_polyline(l, top_hl, 2.5f, true);
+		m.line(l, top_hl, 2.5f);
 	}
 
 	// --- foliage tufts over twig ends ---
 	for (const Blob &b : tufts) {
-		draw_circle(b.c, b.r + 3.0f, C_OUTLINE, true, -1.0f, true);
+		m.circle(b.c, b.r + 3.0f, C_OUTLINE);
 	}
 	for (const Blob &b : tufts) {
-		draw_circle(b.c, b.r, leaf_shade, true, -1.0f, true);
-		draw_circle(b.c + Vector2(-0.16f, -0.2f) * b.r, b.r * 0.8f, leaf, true, -1.0f, true);
+		m.circle(b.c, b.r, leaf_shade);
+		m.circle(b.c + Vector2(-0.16f, -0.2f) * b.r, b.r * 0.8f, leaf);
 	}
+	art = m.build();
 }
