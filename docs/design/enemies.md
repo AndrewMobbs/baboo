@@ -268,27 +268,31 @@ the lion through `BigCat` / `CatRig`, checked against photos):
 
 **As built:**
 
-- **Only the head and shoulders are ever seen.** A crocodile drawn whole at
+- **Only the head and neck are ever seen.** A crocodile drawn whole at
   the baboon's scale would never fit a river the baboon can jump, and a
   small one looks like a toy. So the head is drawn at a big crocodile's
   scale, and the body hangs down behind it into the murk (and under the
-  banks), its length left to the imagination. A shader blends everything
-  below the surface into the river colour and fades it out by depth.
-- Looks, from reference photos: long tapered snout with interlocking teeth
-  showing even with the jaws shut (the big fourth lower tooth sits outside
-  the upper jaw), the jaw line kinking up behind the raised eye, nostril
-  bump at the tip; rows of dorsal scutes; olive-grey back, yellowish flank,
-  cream throat; pale mouth.
+  banks), its length left to the imagination. A shader turns everything
+  below the surface into a dark shape that dissolves with depth and toward
+  the tail.
+- Looks, from reference photos: a long, deep wedge of a skull. The eye is
+  small and hooded, set under a bony brow with the lid cutting straight
+  across it (a round, bright eye looks comic). The jaw line is wavy and curls
+  up behind the eye, with a few big uneven teeth outside it and a notch for
+  the lower jaw's fourth tooth. Raised nostrils, pebbled neck, keeled armour
+  on the nape and back; muddy olive, wet along the top edges. No legs are
+  drawn: in the water they're folded back out of sight.
 - 'N' markers in the map put one in the river below. There are crocodiles in
   the river between the plain and the forest (widened to 6 columns) and the
   forest river. The first three rivers have none, so swimming (and escaping
   cats into the water) is learnt safely first.
 - **Lurking:** only the eyes and nostrils above the surface, drifting along
-  the river. With a baboon within ~500 px of the river it shadows it,
+  the river. It hardly ever blinks, and sits lower once it has seen you. With a baboon within ~500 px of the river it shadows it,
   heading for the nearer bank. It turns round by sinking out of sight and
   coming back up facing the other way.
 - **Bank lunge:** a baboon within ~120 px of the edge of a low bank (one no
-  more than ~130 px above the water) sets it off. Tell: the eyes sink (0.4 s).
+  more than ~130 px above the water) sets it off. Tell: the eyes sink and
+  narrow, it draws back, and rings spread from its head (0.4 s).
   Then it rears up out of the water over the edge, jaws wide, and snaps:
   0.35 health and the baboon is thrown back up the bank. Walking to the edge
   and stopping gets you bitten. A galloping jump is past before the jaws

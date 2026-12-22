@@ -10,14 +10,12 @@ class Crocodile;
 
 // Procedural, code-drawn Nile crocodile (same approach as the other rigs).
 // Side view, facing +x, in the Crocodile's local frame (y = 0 the surface line),
-// drawn at Crocodile::SCALE. A shader sinks everything below the surface into
-// the murk, so only the head and shoulders read; the body hangs out of sight.
-// Long low body with rows of dorsal scutes, a tail with a double then single
-// crest and dark cross-bands, olive-grey back, yellowish flanks and cream
-// belly; raised eyes and nostrils; long snout with interlocking teeth showing
-// even when shut, and the jaw line kinking up behind the eye. The pose comes
-// from the Crocodile (bend(), gape, tense, roll); the legs fold back along the
-// body when it swims and hang when it drifts.
+// drawn at Crocodile::SCALE. It's a head: a long, deep wedge of a skull, the eye
+// small and hooded under a bony brow, the jaw line wavy with a few big uneven
+// teeth outside it. Behind it only an armoured neck and back are drawn, and a
+// shader turns everything under the surface into a dark shape that dissolves
+// with depth and distance, so its length is never seen. The pose comes from the
+// Crocodile (bend(), gape, tense, roll).
 class CrocRig : public Node2D {
 	GDCLASS(CrocRig, Node2D)
 
@@ -35,15 +33,18 @@ private:
 	Ref<ShaderMaterial> mat;
 	float t = 0.0f;
 	float facing_vis = 1.0f;
-	float tuck = 0.0f; // legs folded back (swimming) .. hanging
+	float lid = 0.35f; // how far the upper lid is down over the eye
+	float wet = 0.0f;  // water still running off the jaws after it bursts out
 
-	// profile of the body + tail (straight), interpolated at x
+	// profile of the neck + body (straight), interpolated at x
 	static float top_at(float x);
 	static float bot_at(float x);
-	Vector2 B(Vector2 p) const; // bend
+	Vector2 B(Vector2 p) const; // death roll, then bend
 	PackedVector2Array band(float xa, float xb, float fa, float fb, float step = 6.0f) const;
-	void draw_leg(Vector2 root, bool fore, bool far_side);
-	void draw_head(PackedVector2Array &r_head_mask);
+	void draw_body();
+	void draw_head();
+	void draw_eye(float up_a);
+	void draw_drips(float lo_a);
 };
 
 } // namespace godot

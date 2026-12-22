@@ -53,23 +53,26 @@ void Crocodile::_ready() {
 // ---------------------------------------------------------------- body
 
 Vector2 Crocodile::bend(Vector2 p) const {
-	// behind the shoulders the body hangs down into the depths (less steeply as
-	// it surges up), with the tail's beat felt as a slow sway down there
-	if (p.x < 24.0f) {
-		const Vector2 S(24.0f, 8.0f);
-		float k = clamp01((24.0f - p.x) / 170.0f);
-		p.y += tail_amp * k * std::sin(tail_phase - p.x * 0.05f) - tense * k * 10.0f;
-		// a long, gentle curve (not a kink at the shoulders)
-		float u = clamp01((24.0f - p.x) / 190.0f);
-		float a = -0.6f * (1.0f - 0.45f * rise) * u * (2.0f - u);
+	// behind the skull the neck and body trail back almost level, easing down out
+	// of sight, with the tail's beat felt as a slow sway down there
+	if (p.x < NECK_X) {
+		const Vector2 S(NECK_X, 8.0f);
+		float k = clamp01((NECK_X - p.x) / 150.0f);
+		p.y += tail_amp * k * std::sin(tail_phase - p.x * 0.05f);
+		float a = -0.36f * k; // a long, gentle curve
 		p = S + rot(p - S, a);
 	}
 	// lunge: head and shoulders rear up out of the water and surge forward
 	if (rise > 0.0f) {
 		const Vector2 P(-10.0f, 10.0f);
-		float a = -rise * 0.55f * smoothstep(-10.0f, 40.0f, p.x);
+		float a = -rise * 0.55f * smoothstep(-50.0f, NECK_X, p.x); // the skull stays rigid
 		p = P + rot(p - P, a);
 		p.y -= rise * 16.0f;
+	}
+	// the jaws clamp and wrench
+	if (shake != 0.0f) {
+		const Vector2 P(-10.0f, 10.0f);
+		p = P + rot(p - P, shake * smoothstep(-50.0f, NECK_X, p.x));
 	}
 	p.x += fwd;
 	return p;
@@ -169,6 +172,10 @@ void Crocodile::set_ai(int s) {
 	}
 	ai = s;
 	ai_t = 0.0f;
+	if (s == AI_TENSE && level) {
+		// rings from the head as it sinks: part of the tell
+		level->splash(Vector2(local_to_world(Vector2(56.0f, 0.0f)).x, surf), 0.28f);
+	}
 	struck = false;
 }
 
@@ -204,7 +211,7 @@ void Crocodile::_physics_process(double p_delta) {
 
 	switch (ai) {
 		case AI_LURK: {
-			sub_t = 0.22f; // eyes and nostrils up
+			sub_t = 0.26f + 0.04f * std::sin(ai_t * 0.9f); // eyes and nostrils up, breathing
 			if (pause_t > 0.0f) {
 				pause_t -= dt;
 				move_to(get_position().x, patrol_speed, dt);
@@ -236,7 +243,7 @@ void Crocodile::_physics_process(double p_delta) {
 			break;
 		}
 		case AI_WATCH: {
-			sub_t = 0.22f;
+			sub_t = 0.36f; // it has seen something: lower, just the eyes and the tip of the snout
 			int side = showcase ? show_side : (bp.x > mid ? 1 : -1);
 			want_face(side);
 			// a baboon out on a log: get under it (jaws reaching to where it stands)
@@ -267,8 +274,9 @@ void Crocodile::_physics_process(double p_delta) {
 			break;
 		}
 		case AI_TENSE:
-			sub_t = 0.45f; // the eyes sink
+			sub_t = 0.5f; // the eyes sink, and it draws back like a spring
 			tense_t = 1.0f;
+			fwd_t = -10.0f;
 			move_to(get_position().x, watch_speed, dt);
 			if (ai_t >= tense_time) {
 				set_ai(AI_LUNGE);
@@ -299,6 +307,7 @@ void Crocodile::_physics_process(double p_delta) {
 		case AI_HOLD:
 			rise_t = 1.0f;
 			fwd_t = 45.0f;
+			shake = 0.075f * std::sin(ai_t * 40.0f) * std::exp(-ai_t * 7.0f);
 			if (ai_t >= HOLD_TIME) {
 				set_ai(AI_RETURN);
 			}
@@ -433,6 +442,9 @@ void Crocodile::_physics_process(double p_delta) {
 	gape = damp(gape, gape_t, gape_t > gape ? 22.0f : 40.0f, dt);
 	if (ai != AI_ROLL && ai != AI_DIVE) {
 		roll = 0.0f;
+	}
+	if (ai != AI_HOLD) {
+		shake = 0.0f;
 	}
 
 	// --- move, keeping the body inside the river ---

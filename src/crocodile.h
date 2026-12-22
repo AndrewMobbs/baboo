@@ -14,7 +14,7 @@ class Level;
 // tell), and hunts a swimming baboon: faster than the baboon can swim, and a
 // bite in the water is a death roll. A quick hop back out beats it.
 //
-// Only the head and shoulders are ever seen, at a big crocodile's scale: the
+// Only the head and neck are ever seen, at a big crocodile's scale: the
 // body hangs down behind them into the murk (and under the banks), its length
 // left to the imagination. So it fits any river, and turns round by sinking
 // out of sight and coming back up facing the other way.
@@ -29,7 +29,7 @@ public:
 	enum AI {
 		AI_LURK = 0,   // patrolling slowly, eyes up
 		AI_WATCH,      // a baboon is near: shadow it to the nearer bank (or get under it on a log)
-		AI_TENSE,      // the tell: sinks a little, tail curls
+		AI_TENSE,      // the tell: the eyes sink and narrow, it draws back
 		AI_LUNGE,      // bursts up at the bank, jaws open, snaps
 		AI_HOLD,       // jaws shut, still reared
 		AI_RETURN,     // slides back into the water
@@ -44,6 +44,7 @@ public:
 	static constexpr float SCALE = 1.5f;    // rig units -> world px
 	static constexpr float SNOUT = 128.0f;  // snout tip ahead of the node
 	static constexpr float BITE_X = 104.0f; // where the jaws close on things
+	static constexpr float NECK_X = 10.0f;  // the skull is rigid ahead of this, the body bends behind it
 
 	// --- tuning ---
 	float patrol_speed = 24.0f;
@@ -68,7 +69,8 @@ public:
 	float rise = 0.0f;  // lunge: forebody reared up out of the water
 	float fwd = 0.0f;   // lunge / bite: forward lurch
 	float gape = 0.0f;  // 0 shut .. 1 wide
-	float tense = 0.0f; // the tell: tail curled, head low
+	float tense = 0.0f; // the tell: drawn back, eyes narrowed
+	float shake = 0.0f; // the head wrenching after a snap (radians)
 	float roll = 0.0f;  // death roll angle (radians)
 	float tail_phase = 0.0f, tail_amp = 0.0f;
 	bool showcase = false; // loop through its behaviours, ignoring the baboon
@@ -76,7 +78,7 @@ public:
 
 	void set_level(Level *p_level) { level = p_level; }
 	void set_target(Baboon *p_target) { target = p_target; }
-	// Straight body point (local, facing +x) -> posed (tail wave, lunge rear).
+	// Straight body point (local, facing +x) -> posed (hang, sway, lunge, shake).
 	Vector2 bend(Vector2 p) const;
 	Vector2 local_to_world(Vector2 p) const {
 		Vector2 b = bend(p) * SCALE;
